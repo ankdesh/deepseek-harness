@@ -42,7 +42,7 @@ const env={...process.env,TMPDIR:output,npm_config_cache:join(output,'TEMP_npm_c
 {
  const fd=openSync(join(verification,'headless.log'),'w');
  let code;
- try{code=await new Promise((done,fail)=>{const child=spawn(process.execPath,['--test','tests/harness.integration.test.mjs'],{cwd:values.from?application:built,env,stdio:['ignore',fd,fd]});child.on('error',fail);child.on('close',done);});}finally{closeSync(fd);}
+ try{code=await new Promise((done,fail)=>{const child=spawn(process.execPath,['--test','--test-force-exit','tests/harness.integration.test.mjs'],{cwd:values.from?application:built,env,stdio:['ignore',fd,fd]});child.on('error',fail);child.on('close',done);});}finally{closeSync(fd);}
  evidence.records.push({name:'application-headless',code,consumerCommit,sourceDirty});
  writeFileSync(evidencePath,JSON.stringify(evidence,null,2)+'\n');
  process.exitCode=code===0?0:1;

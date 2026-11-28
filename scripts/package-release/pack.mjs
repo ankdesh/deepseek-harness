@@ -179,6 +179,8 @@ async function packNode([name,node]) {
   writeFileSync(join(staged,'package.json'),rescope(JSON.stringify(manifest,null,2))+'\n');
   const result=JSON.parse((await capture('npm',['pack','--ignore-scripts','--json','--cache',join(output,'TEMP_npm_cache'),'--update-notifier=false','--pack-destination',join(output,'packages')],{cwd:staged,encoding:'utf8',env:{...process.env,npm_config_cache:join(output,'TEMP_npm_cache')}})))[0];
   if(!result.files.some(file=>/^licen[cs]e(\.|$)/i.test(file.path)))throw new Error(`Package archive is missing its licence: ${manifest.name}`);
+  const invariant=manifest.exports?.['./invariant']?.default;
+  if(invariant&&!result.files.some(file=>file.path===invariant.slice(2)))throw new Error(`Package archive is missing its invariant plugin: ${manifest.name}`);
   packages.push({name:manifest.name,version:manifest.version,file:result.filename,sha256:digest(readFileSync(join(output,'packages',result.filename))),integrity:result.integrity,downloadBytes:result.size,installedBytes:result.unpackedSize,
     licenceFiles:result.files.filter(file=>/^(licen[cs]e|notice|third_party_notices)(\.|$)/i.test(file.path)).map(file=>file.path),
     reasons:[...reasons.get(name)].sort(), dependencies:Object.fromEntries(Object.entries(manifest.dependencies||{}).filter(([n])=>n.startsWith('@ankdesh/'))),
