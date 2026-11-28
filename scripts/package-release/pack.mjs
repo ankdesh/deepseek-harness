@@ -42,6 +42,7 @@ function releaseName(name) {
   if (name.startsWith('@deepseek-ai/dsh-') && CUSTOM_AGENTIC_SUFFIXES.includes(suffix)) {
     return `@ankdesh/ankdesh-${suffix}`;
   }
+  if (name === '@deepseek-ai/libreoffice-kit') return name;
   return name.replace('@deepseek-ai/', '@ankdesh/');
 }
 
@@ -49,7 +50,7 @@ function rescope(text) {
   return text.replace(/@deepseek-ai\/[a-z0-9][a-z0-9._-]*/g, releaseName);
 }
 const packageName = name => name.startsWith('@') ? name.split('/').slice(0,2).join('/') : name.split('/')[0];
-const {values} = parseArgs({options:{product:{type:'string'},out:{type:'string'},suffix:{type:'string',default:'ankdesh.1'},source:{type:'string'},'stock-cli':{type:'boolean',default:false},'allow-dirty':{type:'boolean',default:false}}});
+const {values} = parseArgs({options:{product:{type:'string'},'sam-flows':{type:'string'},out:{type:'string'},suffix:{type:'string',default:'ankdesh.1'},source:{type:'string'},'stock-cli':{type:'boolean',default:false},'allow-dirty':{type:'boolean',default:false}}});
 if (!values.product || !values.out || !/^ankdesh\.\d+$/.test(values.suffix)) throw new Error('Usage: pack.mjs --product PRODUCT --out NEW_DIRECTORY [--suffix ankdesh.N]');
 const product = resolve(values.product), output = resolve(values.out);
 if(values.source)root=resolve(values.source);
@@ -101,6 +102,18 @@ for (const name of framework.roots) {
   if (!sourceNames.has(name)) throw new Error(`Unknown framework package: ${name}`);
   add(name, 'framework recipe');
 }
+const samProduct=values['sam-flows']&&resolve(values['sam-flows']);
+const samRecipe=samProduct&&json(join(samProduct,'harness.product.json'));
+if(samRecipe){
+  if(values['stock-cli'])throw new Error('A shared release requires the publishable CLI.');
+  for(const profile of Object.values(samRecipe.profiles))for(const name of profile.bundles){
+    if(name.startsWith('@ankdesh/')){
+      if(!sourceNames.has(name))throw new Error(`Unknown sam-flows bundle: ${name}`);
+      add(name,'sam-flows profile');
+    }
+  }
+  add('@ankdesh/dsh-sdk-app','sam-flows packaged smoke');
+}
 const selectedVersions = new Map([...selected.keys()].map(name => [releaseName(name), versions.get(name)]));
 const recipe = json(join(product, 'harness.product.json'));
 const profileRoots = {}, profileDependencies = {};
@@ -111,6 +124,12 @@ for (const [name, profile] of Object.entries(recipe.profiles)) {
   profileRoots[name] = Object.keys(dependencies);
 }
 candidateManifest(json(join(product, 'package.json')), selectedVersions);
+const samProfiles=samRecipe&&Object.fromEntries(Object.entries(samRecipe.profiles).map(([name,profile])=>[
+  name,{roots:productRoots([
+    ...profile.localBundles.map(local=>json(join(samProduct,local,'package.json'))),
+    {dependencies:Object.fromEntries(profile.bundles.filter(bundle=>bundle.startsWith('@ankdesh/')).map(bundle=>[bundle,selectedVersions.get(bundle)]))},
+  ],selectedVersions)},
+]));
 mkdirSync(join(output,'packages'),{recursive:true});mkdirSync(join(output,'stage'),{recursive:true});
 const packages=[];
 async function packNode([name,node]) {
@@ -180,5 +199,11 @@ const consumerCommit=(await capture('git',['rev-parse','HEAD'],{cwd:product,enco
 const consumerDirty=Boolean((await capture('git',['status','--porcelain'],{cwd:product,encoding:'utf8'})).trim());
 if(consumerDirty&&!values['allow-dirty'])throw new Error('Release packing requires a clean consumer checkout.');
 const manifest={schemaVersion:1,releaseId:versions.get('@deepseek-ai/dsh'),sourceCommit,upstreamCommit:framework.upstreamCommit,sourceDirty:!!dirty,consumerCommit,consumerDirty,measurementOnly:!!values['stock-cli'],platform:'linux',arch:'x64',libc:'glibc',packages,profiles,measurementScope:'Harness archives only; external dependencies are measured by clean consumer verification'};
+if(samProduct){
+  const commit=(await capture('git',['rev-parse','HEAD'],{cwd:samProduct,encoding:'utf8'})).trim();
+  const dirty=Boolean((await capture('git',['status','--porcelain'],{cwd:samProduct,encoding:'utf8'})).trim());
+  if(dirty&&!values['allow-dirty'])throw new Error('Release packing requires a clean sam-flows checkout.');
+  manifest.samFlows={commit,dirty,profiles:samProfiles};
+}
 const bytes=JSON.stringify(manifest,null,2)+'\n';writeFileSync(join(output,'release-manifest.json'),bytes);writeFileSync(join(output,'release-manifest.sha256'),digest(bytes)+'\n');
 console.log(JSON.stringify({packages:packages.length,profiles:Object.fromEntries(Object.entries(profiles).map(([n,p])=>[n,{packageCount:p.packageCount,directCount:p.directCount,downloadBytes:p.downloadBytes,installedBytes:p.installedBytes,browserBytes:p.browserBytes}])),manifestSha256:digest(bytes)}));

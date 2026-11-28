@@ -5,11 +5,14 @@ import {spawn} from 'node:child_process';
 import {resolve} from 'node:path';
 import {writeFileSync} from 'node:fs';
 import {setTimeout as delay} from 'node:timers/promises';
+import {pathToFileURL} from 'node:url';
 const root=process.argv[2]&&resolve(process.argv[2]);if(!root)throw new Error('Usage: web-smoke.mjs ASSEMBLED_RELEASE_DIRECTORY');
+const playwright=process.argv[3];
 const reservation=createServer();reservation.listen(0,'127.0.0.1');await once(reservation,'listening');
 const port=reservation.address().port;await new Promise(done=>reservation.close(done));
 const env={...process.env,ASSISTANT_STATE:resolve(root,'TEMP_smoke_state'),ASSISTANT_HOST:'127.0.0.1',ASSISTANT_PORT:String(port)};
-const child=spawn(process.execPath,[resolve(root,'deployment/launch.mjs'),'--no-open'],{cwd:root,env,detached:true,stdio:['ignore','pipe','pipe']});
+const launch=playwright?[resolve(root,'scripts/launch.mjs'),'workflow-author','--host','127.0.0.1','--port',String(port)]:[resolve(root,'deployment/launch.mjs')];
+const child=spawn(process.execPath,[...launch,'--no-open'],{cwd:root,env,detached:true,stdio:['ignore','pipe','pipe']});
 let log='';child.stdout.on('data',bytes=>{log+=bytes;});child.stderr.on('data',bytes=>{log+=bytes;});
 const completed=new Promise((done,fail)=>{child.on('error',fail);child.on('close',done);});
 const signal=value=>{try{process.kill(-child.pid,value);}catch(error){if(error.code!=='ESRCH')throw error;}};
@@ -33,6 +36,17 @@ try{
   const url=new URL(source,match[1]);if(url.origin!==new URL(match[1]).origin)throw new Error('Browser entry asset is outside the assembled release origin.');
   const asset=await fetch(url,{headers,signal:AbortSignal.timeout(5000)});
   if(!asset.ok||!/(?:java|ecma)script/i.test(asset.headers.get('content-type')||'')||(await asset.text()).length===0)throw new Error(`Browser entry asset could not be loaded: ${source}`);
+ }
+ if(playwright){
+  const module=await import(pathToFileURL(resolve(playwright)).href);
+  const {chromium}=module.default??module;
+  const browser=await chromium.launch();
+  try{
+   const page=await browser.newPage();
+   const response=await page.goto(match[1],{waitUntil:'load',timeout:30000});
+   if(!response?.ok())throw new Error('The Web authoring interface failed to load in Chromium.');
+   await page.locator('#root > *').first().waitFor({state:'attached',timeout:30000});
+  }finally{await browser.close();}
  }
  console.log('Assembled web release reached readiness and served its boot page and browser scripts.');
 }finally{

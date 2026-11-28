@@ -7,6 +7,7 @@ import {parseArgs} from 'node:util';
 import {pathToFileURL} from 'node:url';
 import {archiveRegistry} from './registry.mjs';
 import {candidateManifest} from './consumer-manifest.mjs';
+import {stageSpecCandidate} from './spec2gds-candidate.mjs';
 const {values}=parseArgs({options:{from:{type:'string'},product:{type:'string'},out:{type:'string'},development:{type:'boolean',default:false},'offline-registry':{type:'string'}}});
 if(!values.from||!values.product||!values.out)throw new Error('Usage: verify.mjs --from RELEASE_DIRECTORY --product PRODUCT --out NEW_DIRECTORY [--development]');
 const source=resolve(values.from),product=resolve(values.product),output=resolve(values.out);
@@ -17,7 +18,7 @@ const release=JSON.parse(releaseBytes);
 writeFileSync(join(output,'release-manifest.json'),releaseBytes);
 if(values['offline-registry'] && !/^http:\/\/127\.0\.0\.1:\d+$/.test(values['offline-registry']))throw new Error('Offline registry must identify a cached loopback registry.');
 const registry=values['offline-registry']?{url:values['offline-registry'],close:async()=>{}}:await archiveRegistry(release,join(source,'packages'));
-const env={...process.env,TMPDIR:output,npm_config_cache:resolve(dirname(output),'TEMP_npm_cache'),npm_config_prefer_offline:'true',NODE_AUTH_TOKEN:'local-candidate-only',DSH_TELEMETRY_DISABLED:'1'};
+const env={...process.env,TMPDIR:output,npm_config_cache:process.env.npm_config_cache??resolve(dirname(output),'TEMP_npm_cache'),npm_config_prefer_offline:'true',NODE_AUTH_TOKEN:'local-candidate-only',DSH_TELEMETRY_DISABLED:'1'};
 if(values['offline-registry'])env.npm_config_offline='true';
 const records=[];
 function run(command,args,cwd,name) {
@@ -57,9 +58,17 @@ try {
     }
 
     npmrc(directory);
-    await run('npm',['install','--ignore-scripts','--no-audit','--no-fund'],directory,'development-install');
+    const archivedConsumer=existsSync(join(directory,'scripts/harness-archives.mjs'));
+    const lockOnly=archivedConsumer?['--package-lock-only']:[];
+    await run('npm',['install',...lockOnly,'--ignore-scripts','--no-audit','--no-fund'],directory,archivedConsumer?'development-lock':'development-install');
+    portableLock(lockPath);
+    const portable=readFileSync(lockPath);
+    if(archivedConsumer){
+      await stageSpecCandidate(directory,source,release,JSON.parse(portable),releaseManifestSha256);
+      await run('npm',['ci','--ignore-scripts','--no-audit','--no-fund'],directory,'development-install');
+    }
     await run('npm',['run','build'],directory,'development-build');
-    portableLock(join(directory,'package-lock.json'));
+    writeFileSync(lockPath,portable);
   } else {
     const recipe=JSON.parse(readFileSync(join(product,'harness.product.json'),'utf8'));
     mkdirSync(join(output,'development'));
@@ -148,5 +157,5 @@ try {
       if(existsSync(path))productionLocks[name][filename]=createHash('sha256').update(readFileSync(path)).digest('hex');
     }
   }
-  writeFileSync(join(output,'verification.json'),JSON.stringify({releaseId:release.releaseId,releaseManifestSha256,registryMode:values['offline-registry']?'offline-cache':'live-candidate',developmentLock,productionLocks,records},null,2)+'\n');
+  writeFileSync(join(output,'verification.json'),JSON.stringify({releaseId:release.releaseId,releaseManifestSha256,node:process.versions.node,registryMode:values['offline-registry']?'offline-cache':'live-candidate',developmentLock,productionLocks,records},null,2)+'\n');
 }
