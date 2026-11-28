@@ -49,3 +49,44 @@ test('publishing supplies an explicit prerelease tag and creates a receipt after
  assert.match(conflict.stderr,/Registry version conflicts/);
  const commands=readFileSync(join(f.root,'commands.jsonl'),'utf8').trim().split('\n').map(line=>JSON.parse(line));assert.deepEqual(commands.map(args=>args[0]),['view','publish','view','view','view','view']);
 });
+
+function sharedFixture(t,{scope='joint',other='check',failedHeadless=false,missingBedrock=false}={}){
+ const f=fixture(t);
+ const path=join(f.root,'release-manifest.json');
+ const manifest=JSON.parse(readFileSync(path));
+ manifest.samFlows={commit:'sam-commit',dirty:false,profiles:{'workflow-runner':{roots:{}}}};
+ const bytes=JSON.stringify(manifest);
+ writeFileSync(path,bytes);
+ const checksum=digest(bytes);
+ writeFileSync(join(f.root,'release-manifest.sha256'),checksum+'\n');
+ f.evidence.releaseManifestSha256=checksum;
+ f.evidence.records.push({name:'application-headless',consumerCommit:manifest.consumerCommit,sourceDirty:false,code:failedHeadless?1:0});
+ f.save();
+ writeFileSync(join(f.root,'release-policy.json'),JSON.stringify({scope,other,reason:'Confirmed fixture failure in spec2gds',pilot:'0.2.2-ankdesh.1'}));
+ const verified=join(f.root,'sam-flows/verified');mkdirSync(verified,{recursive:true});
+ const files={'package.json':{},'package-lock.json':{packages:{}},'harness.lock.json':{releaseId:manifest.releaseId,releaseManifestSha256:checksum}};
+ const verifiedFiles={};
+ for(const [name,data] of Object.entries(files)){
+  const content=JSON.stringify(data);writeFileSync(join(verified,name),content);verifiedFiles[name]=digest(content);
+ }
+ const records=['install','build','workflow-author-config','workflow-runner-config','workflow-runner-ai-config','unit','scripted','web','sample','bedrock-command'];
+ if(!missingBedrock)records.push('bedrock');
+ const sam={mode:'full',status:'passed',releaseId:manifest.releaseId,releaseManifestSha256:checksum,commit:manifest.samFlows.commit,profiles:['workflow-runner'],records,verifiedFiles};
+ writeFileSync(join(f.root,'sam-flows/approval.json'),JSON.stringify(sam));
+ return f;
+}
+test('joint publication requires live evidence tied to the same candidate',t=>{
+ const joint=sharedFixture(t);
+ assert.equal(joint.run().status,0);
+ const missing=sharedFixture(t,{missingBedrock:true});
+ const failed=missing.run();
+ assert.notEqual(failed.status,0);assert.match(failed.stderr,/Missing sam-flows verification: bedrock/);
+});
+test('only a reviewed application-specific failure can defer spec2gds',t=>{
+ const deferral=sharedFixture(t,{scope:'sam-flows',other:'defer',failedHeadless:true});
+ const success=deferral.run();assert.equal(success.status,0,success.stderr);
+ const unknown=sharedFixture(t,{scope:'sam-flows',failedHeadless:true}).run();
+ assert.notEqual(unknown.status,0);assert.match(unknown.stderr,/verification is incomplete or failed/);
+ const early=sharedFixture(t,{scope:'joint',other:'defer',failedHeadless:true}).run();
+ assert.notEqual(early.status,0);assert.match(early.stderr,/joint release requires both/);
+});

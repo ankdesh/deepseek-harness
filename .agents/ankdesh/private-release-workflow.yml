@@ -18,6 +18,29 @@ on:
         description: Exact spec2gds commit to verify (40 hex characters)
         required: true
         type: string
+      sam_flows_ref:
+        description: Exact sam-flows commit (40 hex characters)
+        required: true
+        type: string
+      release_scope:
+        description: Application that requests the release
+        type: choice
+        default: joint
+        options:
+          - joint
+          - spec2gds
+          - sam-flows
+      other_check:
+        description: Check the other application, or record an application-only disposition
+        type: choice
+        default: check
+        options:
+          - check
+          - unaffected
+          - defer
+      other_reason:
+        description: Explain why the other application is unaffected or why its failure is specific to it
+        type: string
       suffix:
         description: Unique package prerelease suffix
         required: true
@@ -31,6 +54,9 @@ jobs:
   verify:
     if: github.repository == 'ankdesh/ankdesh-dsh-release' && github.ref == 'refs/heads/main' && github.actor == 'ankdesh'
     runs-on: ubuntu-24.04
+    outputs:
+      spec2gds: ${{ steps.checks.outputs.spec2gds }}
+      sam_flows: ${{ steps.checks.outputs.sam_flows }}
     defaults:
       run:
         working-directory: source
@@ -44,13 +70,14 @@ jobs:
           SYNC_BRANCH: ${{ inputs.sync_branch }}
           PUBLISH: ${{ inputs.publish }}
           CONSUMER_REF: ${{ inputs.consumer_ref }}
+          SAM_FLOWS_REF: ${{ inputs.sam_flows_ref }}
           RELEASE_SUFFIX: ${{ inputs.suffix }}
         run: |
           [[ "$SOURCE_REF" =~ ^[0-9a-f]{40}$ ]]
           if [[ -n "$SYNC_BRANCH" ]]; then
             [[ "$SYNC_BRANCH" =~ ^sync/[a-zA-Z0-9._-]+$ && "$PUBLISH" == false ]] || exit 1
           fi
-          [[ "$CONSUMER_REF" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$CONSUMER_REF" =~ ^[0-9a-f]{40}$ && "$SAM_FLOWS_REF" =~ ^[0-9a-f]{40}$ ]]
           [[ "$RELEASE_SUFFIX" =~ ^ankdesh\.[0-9]+$ ]]
       - uses: actions/checkout@v6
         with:
@@ -80,7 +107,40 @@ jobs:
           repository: ankdesh/spec2gds
           ref: ${{ inputs.consumer_ref }}
           path: source/TEMP_consumer
+          token: ${{ secrets.RELEASE_CONSUMER_READ_TOKEN || github.token }}
           persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: ankdesh/sam-flows
+          ref: ${{ inputs.sam_flows_ref }}
+          path: source/TEMP_sam_flows
+          token: ${{ secrets.RELEASE_CONSUMER_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Select application checks
+        id: checks
+        env:
+          RELEASE_SCOPE: ${{ inputs.release_scope }}
+          OTHER_CHECK: ${{ inputs.other_check }}
+          OTHER_REASON: ${{ inputs.other_reason }}
+          JOINT_PILOT_RELEASE: ${{ vars.JOINT_PILOT_RELEASE }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$RELEASE_SCOPE" != joint ]]; then
+            [[ "$JOINT_PILOT_RELEASE" =~ ^[0-9]+\.[0-9]+\.[0-9]+-ankdesh\.[0-9]+$ ]]
+            gh release view "harness-v$JOINT_PILOT_RELEASE" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft' | grep -qx false
+            gh release download "harness-v$JOINT_PILOT_RELEASE" --repo "$GITHUB_REPOSITORY" --pattern promotion.json --dir "$RUNNER_TEMP/joint-pilot"
+            node -e 'const r = require(process.argv[1]); if (r.releaseId !== process.env.JOINT_PILOT_RELEASE || r.scope !== "joint" || r.approvals?.spec2gds?.status !== "approved" || r.approvals?.["sam-flows"]?.status !== "approved") process.exit(1)' "$RUNNER_TEMP/joint-pilot/promotion.json"
+          fi
+          mkdir TEMP_verification
+          node --input-type=module <<'JS'
+          import { appendFileSync, writeFileSync } from 'node:fs';
+          import { requiredChecks } from './scripts/package-release/release-policy.mjs';
+          const { RELEASE_SCOPE, OTHER_CHECK, OTHER_REASON, JOINT_PILOT_RELEASE, GITHUB_OUTPUT } = process.env;
+          const policy = { scope: RELEASE_SCOPE, other: OTHER_CHECK, reason: OTHER_REASON, pilot: JOINT_PILOT_RELEASE };
+          const checks = requiredChecks(policy);
+          writeFileSync('TEMP_verification/release-policy.json', JSON.stringify(policy));
+          for (const [app, mode] of Object.entries(checks)) appendFileSync(GITHUB_OUTPUT, app.replaceAll('-', '_') + '=' + mode + '\n');
+          JS
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: source/package.json
@@ -99,34 +159,88 @@ jobs:
       - name: Pack candidate bytes
         env:
           RELEASE_SUFFIX: ${{ inputs.suffix }}
-        run: node scripts/package-release/pack.mjs --product TEMP_consumer/ai-assistant --out TEMP_release --suffix "$RELEASE_SUFFIX"
-      - name: Build consumer against candidate packages
+        run: node scripts/package-release/pack.mjs --product TEMP_consumer/ai-assistant --sam-flows TEMP_sam_flows --out TEMP_release --suffix "$RELEASE_SUFFIX"
+      - name: Build spec2gds against candidate packages
+        if: steps.checks.outputs.spec2gds != 'unaffected'
         run: node scripts/package-release/verify.mjs --from TEMP_release --product TEMP_consumer/ai-assistant --out TEMP_development --development
-      - name: Verify clean profile installs
+      - name: Verify clean spec2gds profile installs
+        if: steps.checks.outputs.spec2gds != 'unaffected'
         run: node scripts/package-release/verify.mjs --from TEMP_release --product TEMP_development/development --out "$RUNNER_TEMP/TEMP_verification"
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Prepare consumer test tools
+      - name: Prepare spec2gds test tools
+        if: steps.checks.outputs.spec2gds == 'full'
         working-directory: source/TEMP_consumer
         run: |
           python -m pip install uv
           uv sync --frozen
           npm --prefix circuit-designer ci --no-audit --no-fund
-          npm --prefix tests/ui-scenarios ci --no-audit --no-fund
-          tests/ui-scenarios/node_modules/.bin/playwright install --with-deps chromium
           sudo apt-get update
           sudo apt-get install -y verilator
-      - name: Run required consumer acceptance profiles
+      - name: Install the Web test browser
+        if: steps.checks.outputs.spec2gds == 'full' || steps.checks.outputs.sam_flows == 'full'
+        working-directory: source/TEMP_consumer
+        run: |
+          npm --prefix tests/ui-scenarios ci --no-audit --no-fund
+          tests/ui-scenarios/node_modules/.bin/playwright install --with-deps chromium
+      - name: Run spec2gds acceptance
+        if: steps.checks.outputs.spec2gds != 'unaffected'
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_BASE_URL: ${{ vars.OPENAI_BASE_URL || 'https://api.openai.com/v1' }}
           OPENAI_MODEL: ${{ vars.OPENAI_MODEL || 'gpt-4o-mini' }}
+          SPEC_CHECK: ${{ steps.checks.outputs.spec2gds }}
         run: |
-          node scripts/package-release/acceptance.mjs --consumer TEMP_consumer --development TEMP_development --verification "$RUNNER_TEMP/TEMP_verification"
+          args=()
+          if [[ "$SPEC_CHECK" == short ]]; then args+=(--short); fi
+          status=0
+          node scripts/package-release/acceptance.mjs --from TEMP_release --consumer TEMP_consumer --development TEMP_development --verification "$RUNNER_TEMP/TEMP_verification" "${args[@]}" || status=$?
+          mv TEMP_verification/release-policy.json "$RUNNER_TEMP/TEMP_verification/"
+          rmdir TEMP_verification
           mv "$RUNNER_TEMP/TEMP_verification" TEMP_verification
+          if [[ "$SPEC_CHECK" == full ]]; then exit "$status"; fi
+      - name: Prepare sam-flows test tools
+        if: steps.checks.outputs.sam_flows != 'unaffected'
+        run: |
+          cp -a TEMP_sam_flows/python "$RUNNER_TEMP/sam-flows-python-source"
+          python -m venv "$RUNNER_TEMP/sam-flows-python"
+          "$RUNNER_TEMP/sam-flows-python/bin/python" -m pip install "$RUNNER_TEMP/sam-flows-python-source[log-analysis]"
+          echo "WORKFLOW_PYTHON=$RUNNER_TEMP/sam-flows-python/bin/python" >> "$GITHUB_ENV"
+      - name: Run sam-flows acceptance
+        if: steps.checks.outputs.sam_flows != 'unaffected'
+        env:
+          CHECK_MODE: ${{ steps.checks.outputs.sam_flows }}
+          AWS_REGION: ${{ vars.RELEASE_BEDROCK_REGION || 'us-east-1' }}
+          WORKFLOW_MODEL_NAME: ${{ vars.RELEASE_BEDROCK_MODEL || 'us.anthropic.claude-sonnet-4-6' }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.RELEASE_BEDROCK_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.RELEASE_BEDROCK_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.RELEASE_BEDROCK_SESSION_TOKEN }}
+        run: |
+          args=()
+          if [[ "$CHECK_MODE" == full ]]; then
+            browser=$(node -p 'require.resolve("playwright", { paths: ["./TEMP_consumer/tests/ui-scenarios"] })')
+            args+=(--browser "$browser")
+          fi
+          status=0
+          node scripts/package-release/sam-flows.mjs --from TEMP_release --product TEMP_sam_flows --out TEMP_verification/sam-flows --mode "$CHECK_MODE" "${args[@]}" || status=$?
+          if [[ "$CHECK_MODE" == full || ! -s TEMP_verification/sam-flows/approval.json ]]; then exit "$status"; fi
       - name: Verify publication evidence
         run: node scripts/package-release/publish.mjs --from TEMP_release --verification TEMP_verification --dry-run
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: failed-verification
+          path: |
+            source/TEMP_verification/release-policy.json
+            source/TEMP_verification/verification.json
+            source/TEMP_verification/*.log
+            source/TEMP_verification/application-*/summary.json
+            source/TEMP_verification/sam-flows/approval.json
+            source/TEMP_verification/sam-flows/logs
+            source/TEMP_development/*.log
+            ${{ runner.temp }}/TEMP_verification/*.log
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: tested-packages
@@ -134,6 +248,10 @@ jobs:
             source/TEMP_release/packages
             source/TEMP_release/release-manifest.json
             source/TEMP_release/release-manifest.sha256
+            source/TEMP_verification/release-policy.json
+            source/TEMP_verification/sam-flows/approval.json
+            source/TEMP_verification/sam-flows/verified
+            source/TEMP_verification/sam-flows/logs
             source/TEMP_verification/verification.json
             source/TEMP_verification/*.log
             source/TEMP_verification/spec2gds-*/package.json
@@ -146,6 +264,8 @@ jobs:
           if-no-files-found: error
   publish:
     needs: verify
+    outputs:
+      release_id: ${{ steps.promote.outputs.release_id }}
     if: inputs.publish && inputs.sync_branch == ''
     runs-on: ubuntu-24.04
     environment: package-release
@@ -171,11 +291,18 @@ jobs:
         env:
           SOURCE_REF: ${{ inputs.source_ref }}
           CONSUMER_REF: ${{ inputs.consumer_ref }}
+          SAM_FLOWS_REF: ${{ inputs.sam_flows_ref }}
+          SCOPE: ${{ inputs.release_scope }}
+          OTHER: ${{ inputs.other_check }}
         run: |
           node --input-type=module -e '
             import { readFileSync } from "node:fs";
+            const policy = JSON.parse(readFileSync("TEMP_tested/TEMP_verification/release-policy.json"));
+            if (policy.existing || policy.scope !== process.env.SCOPE || policy.other !== process.env.OTHER) {
+              throw new Error("Release policy differs from dispatch inputs");
+            }
             const manifest = JSON.parse(readFileSync("TEMP_tested/TEMP_release/release-manifest.json"));
-            if (manifest.sourceCommit !== process.env.SOURCE_REF || manifest.consumerCommit !== process.env.CONSUMER_REF) {
+            if (manifest.sourceCommit !== process.env.SOURCE_REF || manifest.consumerCommit !== process.env.CONSUMER_REF || manifest.samFlows?.commit !== process.env.SAM_FLOWS_REF) {
               throw new Error("Release manifest commits differ from dispatch inputs");
             }
           '
@@ -184,9 +311,106 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/package-release/publish.mjs --from TEMP_tested/TEMP_release --verification TEMP_tested/TEMP_verification
       - name: Promote the complete release
+        id: promote
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           release_id=$(node -p 'JSON.parse(require("fs").readFileSync("TEMP_tested/TEMP_release/promotion.json")).releaseId')
-          tar -czf TEMP_tested/TEMP_release/consumer-verification.tgz -C TEMP_tested/TEMP_release consumer-verification
-          gh release create "harness-v$release_id" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Harness $release_id" --notes "Verified npm packages for selected product profiles." TEMP_tested/TEMP_release/release-manifest.json TEMP_tested/TEMP_release/release-manifest.sha256 TEMP_tested/TEMP_release/promotion.json TEMP_tested/TEMP_release/consumer-verification.tgz
+          echo "release_id=$release_id" >> "$GITHUB_OUTPUT"
+          cd TEMP_tested/TEMP_release
+          tar --sort=name --mtime=@0 --owner=0 --group=0 -czf consumer-verification.tgz consumer-verification
+          tar --sort=name --mtime=@0 --owner=0 --group=0 -czf package-archives.tgz packages
+          tag="harness-v$release_id"
+          assets=(release-manifest.json release-manifest.sha256 promotion.json consumer-verification.tgz package-archives.tgz)
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/released"
+            for asset in "${assets[@]}"; do cmp "$asset" "$RUNNER_TEMP/released/$asset"; done
+          else
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Harness $release_id" --notes "Verified dsh packages. See promotion.json for each application's approval." "${assets[@]}"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: publication-receipt
+          path: |
+            TEMP_tested/TEMP_release/promotion.json
+            TEMP_tested/TEMP_release/consumer-verification
+          if-no-files-found: error
+  reinstall:
+    needs: [verify, publish]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: ankdesh/deepseek-harness
+          ref: ${{ inputs.source_ref }}
+          path: source
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        if: needs.verify.outputs.spec2gds == 'full'
+        with:
+          repository: ankdesh/spec2gds
+          ref: ${{ inputs.consumer_ref }}
+          path: spec2gds
+          token: ${{ secrets.RELEASE_CONSUMER_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        if: needs.verify.outputs.sam_flows == 'full'
+        with:
+          repository: ankdesh/sam-flows
+          ref: ${{ inputs.sam_flows_ref }}
+          path: sam-flows
+          token: ${{ secrets.RELEASE_CONSUMER_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: https://npm.pkg.github.com
+          scope: '@ankdesh'
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-packages
+          path: tested
+      - uses: actions/download-artifact@v4
+        with:
+          name: publication-receipt
+          path: receipt
+      - name: Check the publication receipt
+        env:
+          RELEASE_ID: ${{ needs.publish.outputs.release_id }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { createHash } from 'node:crypto';
+          import { readFileSync } from 'node:fs';
+          const receipt = JSON.parse(readFileSync('receipt/promotion.json'));
+          assert.equal(receipt.releaseId, process.env.RELEASE_ID);
+          const manifest = readFileSync('tested/TEMP_release/release-manifest.json');
+          assert.equal(createHash('sha256').update(manifest).digest('hex'), receipt.releaseManifestSha256);
+          JS
+      - name: Reinstall spec2gds from its approved archives
+        if: needs.verify.outputs.spec2gds == 'full'
+        run: |
+          release="$PWD/tested/TEMP_release"
+          cp receipt/promotion.json "$release/"
+          cp "$release"/packages/*.tgz "$release/"
+          node spec2gds/ai-assistant/scripts/adopt-harness-release.mjs "$release" receipt/consumer-verification
+          npm --prefix spec2gds/ai-assistant run install:packages
+          npm --prefix spec2gds/ai-assistant run install:profile -- spec2gds-web "$RUNNER_TEMP/spec2gds-web"
+          npm --prefix spec2gds/ai-assistant run install:profile -- spec2gds-headless "$RUNNER_TEMP/spec2gds-headless"
+      - name: Reinstall sam-flows from GitHub Packages
+        if: needs.verify.outputs.sam_flows == 'full'
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          cp receipt/promotion.json tested/TEMP_release/
+          cp -a receipt/consumer-verification/sam-flows tested/TEMP_release/
+          node source/scripts/package-release/sam-flows.mjs --from tested/TEMP_release --product sam-flows --out "$RUNNER_TEMP/sam-reinstall" --mode published
+      - name: Record successful locked reinstalls
+        env:
+          RELEASE_ID: ${{ needs.publish.outputs.release_id }}
+          RELEASE_SCOPE: ${{ inputs.release_scope }}
+        run: |
+          echo "Verified locked installs for $RELEASE_ID ($RELEASE_SCOPE)." >> "$GITHUB_STEP_SUMMARY"
