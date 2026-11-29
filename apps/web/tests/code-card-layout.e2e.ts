@@ -1,4 +1,5 @@
 /** Browser geometry for read offsets and horizontally scrolled diff fills. */
+import { fileURLToPath } from 'node:url'
 import type { Browser, Page } from 'playwright'
 import { chromium } from 'playwright'
 import { afterAll, beforeAll, describe, expect, it, onTestFailed } from 'vitest'
@@ -73,7 +74,9 @@ describe('web e2e: code-card layout', () => {
   let tripwire: ReturnType<typeof watchConsole>
 
   beforeAll(async () => {
-    scaffold = await launchWebScaffold({})
+    scaffold = await launchWebScaffold({
+      extraOverlayPath: fileURLToPath(new URL('./fixtures/no-diff-panel.patch.yml', import.meta.url)),
+    })
     await seedSession(scaffold, layoutFixture(), 'code-card-layout')
     browser = await chromium.launch()
     page = await newEnglishPage(browser)
@@ -88,6 +91,7 @@ describe('web e2e: code-card layout', () => {
     }
     await page.locator('[data-read]').nth(1).waitFor()
     await page.locator('[data-diff]').waitFor()
+    expect(await page.getByRole('button', { name: 'View diff', exact: true }).count()).toBe(0)
   })
 
   afterAll(async () => {

@@ -12,18 +12,21 @@
   - button "intro.md"
 - button "运行命令 List files and show notes.txt"
 - button "思考 Now do all four actions. Edit intro.md, write src/util.ts, write app.local, bash append."
-- button "编辑 intro.md 1KB +1 -1":
+- button "编辑 intro.md 查看差异 1KB 更改组数：1":
   - text: 编辑
   - button "intro.md"
-  - text: 1KB +1 -1
-- button "写入 src/util.ts 1KB +3 -0":
+  - button "查看差异"
+  - text: 1KB 更改组数：1
+- button "写入 src/util.ts 查看差异 1KB 更改组数：1":
   - text: 写入
   - button "src/util.ts"
-  - text: 1KB +3 -0
-- button "写入 app.local 1KB +1 -0":
+  - button "查看差异"
+  - text: 1KB 更改组数：1
+- button "写入 app.local 查看差异 1KB 更改组数：1":
   - text: 写入
   - button "app.local"
-  - text: 1KB +1 -0
+  - button "查看差异"
+  - text: 1KB 更改组数：1
 - button "运行命令 Append done to notes.txt"
 - 'button "思考 All four done. Present the files? The user asked to create files. I should call present for the deliverables. Files: intro.md, src/util.ts, app.local, notes.txt. All are outputs. Let me present them."'
 - button "交付文件 已交付 intro.md, src/util.ts, app.local, notes.txt"

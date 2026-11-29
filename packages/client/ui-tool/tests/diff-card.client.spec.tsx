@@ -53,8 +53,8 @@ describe('diffCardModel', () => {
   it('derives applied diffs from settled metadata when the arguments carry no single intended diff', () => {
     const call = { name: 'apply_patch', argsRaw: '{"input":"invalid"}' }
     expect(diffCardModel(running(call))).toBeNull()
-    expect(diffCardModel(settled({ call }))).toEqual({ card: { diffs: DIFFS } })
-    expect(diffCardModel(settled({ call: null }))).toEqual({ card: { diffs: DIFFS } })
+    expect(diffCardModel(settled({ call }))).toEqual({ basis: 'applied', card: { diffs: DIFFS } })
+    expect(diffCardModel(settled({ call: null }))).toEqual({ basis: 'applied', card: { diffs: DIFFS } })
     expect(diffCardModel(settled({ call, isError: true }))).toBeNull()
     expect(diffCardModel(settled({ call, meta: {} }))).toBeNull()
     expect(diffCardModel(settled({ call, meta: { diffs: [] } }))).toBeNull()
@@ -63,7 +63,7 @@ describe('diffCardModel', () => {
   it('retains the authored file label when navigation metadata identifies an absolute target', () => {
     expect(diffCardModel(settled({
       meta: { path: '/b/notes/demo.txt', diffs: [{ ...DIFFS[0]!, path: '/b/notes/demo.txt' }] },
-    }))).toEqual({ card: { diffs: DIFFS } })
+    }))).toEqual({ basis: 'applied', card: { diffs: DIFFS } })
   })
   it('derives a running card from raw edit arguments', () => {
     expect(diffCardModel(running())).toEqual({

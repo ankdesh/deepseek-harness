@@ -236,12 +236,11 @@ export const ToolRow = memo(function ToolRow({
   const summaryText = failureLine ?? normalSummary
   // Diff totals remain visible after the optional summary suffix.
   const diffStat = useMemo(() => diffBody === null ? null : diffTotals(diffBody.card.diffs), [diffBody])
-  const diffGroupLabel = useMemo(
-    () => onOpenDiff !== undefined && diff ? t('diff.changeGroups', { count: diff.card.diffs.length }) : null,
-    [diff, onOpenDiff, t],
-  )
   const settledWithCue = state === 'error' || state === 'stopped'
-  const suffix = settledWithCue ? null : summarySuffix ?? diffGroupLabel
+  const diffGroupLabel = onOpenDiff !== undefined && diff && !settledWithCue
+    ? t('diff.changeGroups', { count: diff.card.diffs.length })
+    : null
+  const suffix = settledWithCue ? null : summarySuffix ?? null
   const totals = settledWithCue ? null : diffStat
   const openFile = useMemo(() => filePath !== undefined && onOpenFile !== undefined && !settledWithCue
     ? (event: MouseEvent<HTMLButtonElement>) => {
@@ -345,6 +344,9 @@ export const ToolRow = memo(function ToolRow({
       {suffix !== null && (
         <TextShimmer className={css.summarySuffix}>{suffix}</TextShimmer>
       )}
+      {diffGroupLabel !== null && (
+        <TextShimmer className={css.summarySuffix}>{diffGroupLabel}</TextShimmer>
+      )}
       {totals !== null && (
         <TextShimmer className={clsx(css.summarySuffix, css.diffStat)}>
           <span className={css.diffAdded}>{`+${totals.added}`}</span>{' '}<span className={css.diffRemoved}>{`-${totals.removed}`}</span>
@@ -352,7 +354,7 @@ export const ToolRow = memo(function ToolRow({
       )}
     </>
   ), [summaryLinkKeyDown, fileContextMenuProps, urlContextMenuProps, linkHref, openFile, fileTargets, openTarget,
-    fileTargetContextMenuProps, state, suffix, totals, summaryText, exitLabel, onOpenDiff, settledWithCue, t])
+    fileTargetContextMenuProps, state, suffix, diffGroupLabel, totals, summaryText, exitLabel, onOpenDiff, settledWithCue, t])
   const expandedContent = useMemo(() => open ? (
     <div className={clsx(css.bodyWrap, detailsBody !== null && css.detailsBodyWrap)}>
       {askQuestionBody !== null

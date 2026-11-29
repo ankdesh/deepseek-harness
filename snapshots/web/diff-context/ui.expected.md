@@ -1,9 +1,11 @@
-- button "Edit config.txt 1KB +1 -1" [expanded]:
-  - text: Edit
-  - button "config.txt"
-  - text: 1KB +1 -1
-- text: Code block
-- button "Wrap lines"
-- button "Copy"
-- text: config.txt - mode=DEBUG + mode=RELEASE level=info
-- button "Inspect"
+- region "Changes":
+  - heading "config.txt" [level=2]
+  - button "Unified" [pressed]
+  - button "Side by side"
+  - strong: Before
+  - strong: After
+  - text: "- mode="
+  - mark: DEBUG
+  - text: + mode=
+  - mark: RELEASE
+  - text: level=info

@@ -70,7 +70,7 @@ describe.skipIf(MODE === 'record').each(CASES)('web e2e: $name', (scenario) => {
     await panel.waitFor()
     const snapshotDir = `${ROOT}/web/${scenario.name}`
     await compareOrRefreshGolden(`${snapshotDir}/ui.expected.md`,
-      await captureStableAria(page, '[data-variant="edit"]', scaffold.workspaceCwd), MODE)
+      await captureStableAria(page, 'section[aria-label="Changes"]', scaffold.workspaceCwd), MODE)
     await assertFixtureInventory(snapshotDir, scenario.inventory)
     expect(tripwire.pageErrors).toEqual([])
     expect(tripwire.warnings).toEqual([])

@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState } from 'react'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { DiffSide } from './contract.ts'
 import { compareText, excerpt, textPayload, type DiffLine, type DiffRow } from './text-diff.ts'
 import css from './diff.module.css'

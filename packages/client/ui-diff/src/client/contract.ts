@@ -1,6 +1,7 @@
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
+import type {} from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { DiffKey } from './locales.ts'
 
 /** One named comparison in the order the caller wants it reviewed. */
@@ -45,12 +46,18 @@ declare module '@deepseek-ai/dsh-client-ui-sidebar-right/client' {
   }
 }
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     diffPanel: DiffKey
   }
 
   interface SlotMap {
+    /**
+     * Register a renderer under the key that matches an entry's `format`.
+     * The component receives the full `entry`, including its JSON payload.
+     * Only the active registration for that key renders. If the key has no
+     * registration, the panel shows the entry label and an unavailable message.
+     */
     'diff.panel.format': { kind: 'keyed'; scope: 'session'; owner: { entry: DiffEntry } }
   }
 }

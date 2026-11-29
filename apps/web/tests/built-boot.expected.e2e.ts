@@ -123,38 +123,13 @@ it('boots the built plugin graph and renders a fixture session end to end', asyn
   within(contextPanel).getByText('Tool definitions')
   within(contextPanel).getByText('Messages')
 
-<<<<<<< HEAD
-  // The built ToolRow and DiffBlock share the write fixture's trailing-newline
-  // semantics: `hello fixture\n` contributes one addition. Counts belong to the
-  // tool row; the diff's line markers are CSS pseudo-elements, absent from textContent.
-  const mutationRows = [...document.querySelectorAll<HTMLElement>('[data-variant="write"],[data-variant="edit"]')]
-  expect(mutationRows.length).toBeGreaterThan(0)
-  const writeRow = mutationRows.find(row => row.getAttribute('data-variant') === 'write'
-    && row.textContent?.includes('new-demo.txt'))
+  const writeRow = [...document.querySelectorAll<HTMLElement>('[data-variant="write"]')]
+    .find(row => row.textContent?.includes('new-demo.txt'))
   if (writeRow === undefined) throw new Error('fixture write row missing')
-  expect(within(writeRow).getAllByText('+1', { exact: true })).toHaveLength(1)
-  expect(within(writeRow).getAllByText('-0', { exact: true })).toHaveLength(1)
-  expect(writeRow.querySelector('[data-diff]')).toBeNull()
-  for (const row of mutationRows) {
-    const toggle = row.querySelector('[data-expandable]')
-    if (toggle !== null) act(() => { fireEvent.click(toggle) })
-  }
-  const diffCards = [...document.querySelectorAll('[data-diff]')]
-  expect(diffCards.length).toBeGreaterThan(0)
-  const writeDiff = writeRow.querySelector<HTMLElement>('[data-diff]')
-  if (writeDiff === null) throw new Error('expanded fixture write diff missing')
-  within(writeDiff).getByText('hello fixture', { exact: true })
-  expect(within(writeRow).getAllByText('+1', { exact: true })).toHaveLength(1)
-  expect(within(writeRow).getAllByText('-0', { exact: true })).toHaveLength(1)
-  expect(writeDiff.textContent).not.toContain('+1 -0')
-=======
-  const writeRow = document.querySelector<HTMLElement>('[data-variant="write"]')
-  if (writeRow === null) throw new Error('fixture write row missing')
   fireEvent.click(within(writeRow).getByText('View diff', { selector: 'button' }))
   const diff = await screen.findByRole('region', { name: 'Changes' })
   await within(diff).findByText('hello fixture')
   expect(within(diff).getByText('After')).toBeTruthy()
->>>>>>> 1607d82a7c (Update replay fixtures for the Web diff panel)
 
   // The web render intent reaches the assembled boot graph: the fixture's
   // web_search / web_fetch turns render their keyed WebRow cards, proving the

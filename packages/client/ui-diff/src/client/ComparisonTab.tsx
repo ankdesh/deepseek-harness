@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { PropsLocale, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { DiffComparison } from './contract.ts'
 import css from './diff.module.css'
 

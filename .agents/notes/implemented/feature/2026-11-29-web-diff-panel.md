@@ -19,7 +19,7 @@ session and pane.
 File tools record hunk offsets and the write operation in their existing
 presentation metadata. Older records can omit these fields. The panel uses
 bounded text comparison and shows excerpts when the exact patch exceeds the
-limit. The [inline diff](../bug-fix/2026-09-14-web-diff-context.md) remains
+limit. The [inline diff](../../archived/bug-fix/2026-09-14-web-diff-context.md) remains
 available in profiles that omit the panel.
 
 ## Alternatives considered

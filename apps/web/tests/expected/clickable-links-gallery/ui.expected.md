@@ -12,35 +12,36 @@
 - status: Completed
 - button "Completed in {{duration}}" [expanded]
 - button "Wrote files, ran commands, called tools, etc." [expanded]
-- button "Write site/report.html 1KB +1 -0":
+- 'button "Write site/report.html View diff 1KB Changes: 1"':
   - text: Write
   - button "site/report.html"
-  - text: 1KB +1 -0
-- button "Write a/style.css 1KB +1 -0":
+  - button "View diff"
+  - text: "1KB Changes: 1"
+- 'button "Write a/style.css View diff 1KB Changes: 1"':
   - text: Write
   - button "a/style.css"
-  - text: 1KB +1 -0
-- button "Write b/style.css 1KB +1 -0":
+  - button "View diff"
+  - text: "1KB Changes: 1"
+- 'button "Write b/style.css View diff 1KB Changes: 1"':
   - text: Write
   - button "b/style.css"
-  - text: 1KB +1 -0
-- button "Write site/index.html 1KB +1 -0":
+  - button "View diff"
+  - text: "1KB Changes: 1"
+- 'button "Write site/index.html View diff 1KB Changes: 1"':
   - text: Write
   - button "site/index.html"
-  - text: 1KB +1 -0
-- button "Write site/app.js 1KB +1 -0":
+  - button "View diff"
+  - text: "1KB Changes: 1"
+- 'button "Write site/app.js View diff 1KB Changes: 1"':
   - text: Write
   - button "site/app.js"
-  - text: 1KB +1 -0
-- button "Edit src/tokens.css 1KB +1 -1" [expanded]:
+  - button "View diff"
+  - text: "1KB Changes: 1"
+- 'button "Edit src/tokens.css View diff 1KB Changes: 1"':
   - text: Edit
   - button "src/tokens.css"
-  - text: 1KB +1 -1
-- text: css
-- button "Wrap lines"
-- button "Copy"
-- text: "src/tokens.css - --inline-code: #EBEEF2; + --inline-code: #F5F5F5;"
-- button "Inspect"
+  - button "View diff"
+  - text: "1KB Changes: 1"
 - button "Tool call str_replace_editor · create" [expanded]
 - text: "IN { \"command\": \"create\", \"path\": \"docs/press.md\", \"file_text\": \"# Press kit\\n\" } OUT Created docs/press.md"
 - button "Inspect"
