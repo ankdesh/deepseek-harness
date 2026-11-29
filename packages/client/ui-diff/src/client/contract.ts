@@ -26,6 +26,7 @@ export type DiffSide = { state: 'present'; text: string; start?: number }
 /** Payload for the built-in text and code formats. */
 export type TextDiff = { before: DiffSide; after: DiffSide }
 
+/** Controller registered on `ctx.diffPanel` for opening comparisons in the right sidebar. */
 export interface DiffPanelFace {
   /**
    * Open or select the Changes tab in the current session's active pane.

@@ -3442,7 +3442,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'shadows-shipped-ui',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'diff.panel.format\', () => ctx.slots.register(\n      { name: \'diff.panel.format\', key: \'<one key the owner dispatches>\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-diff/src/client/contract.ts:61',
+    source: 'packages/client/ui-diff/src/client/contract.ts:62',
   },
   {
     key: 'forge.change-request.card.actions',

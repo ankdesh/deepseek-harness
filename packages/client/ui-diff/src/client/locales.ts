@@ -1,3 +1,4 @@
+/** English copy for the Changes sidebar comparison panel. */
 export const en = {
   changes: 'Changes',
   emptyPanel: 'Select a diff in chat.',
@@ -18,8 +19,10 @@ export const en = {
   newline: 'Final newline changed.',
 } as const
 
+/** Locale message keys owned by the `diffPanel` namespace. */
 export type DiffKey = keyof typeof en
 
+/** Chinese copy for the Changes sidebar comparison panel. */
 export const zh = {
   changes: '更改',
   emptyPanel: '在对话中选择一个差异。',

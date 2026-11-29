@@ -15,6 +15,7 @@ export const CHAT_DIFF_MAX_LINES = 9
  */
 type RecordedHunk = DiffHunk & { oldStart?: number; newStart?: number }
 
+/** Derived diff-card model associating an authority basis with primitive diff hunks. */
 export interface DiffCardModel {
   basis?: 'create' | 'applied' | 'proposed' | 'unavailable'
   /**
@@ -142,7 +143,12 @@ function present(text: string, start: number | undefined): DiffSide {
   return start === undefined ? { state: 'present', text } : { state: 'present', text, start }
 }
 
-/** Convert a file fragment to the panel payload while preserving source line numbers. */
+/**
+ * Convert a file fragment to the panel payload while preserving source line numbers.
+ * @param hunk - recorded or proposed file hunk with optional source line offsets.
+ * @param basis - authority basis determining how missing before-text is represented.
+ * @returns normalized {@link TextDiff} payload for the comparison panel.
+ */
 export function fileDiffPayload(hunk: RecordedHunk, basis: DiffCardModel['basis']): TextDiff {
   const before = hunk.oldText !== null || basis === 'applied' ? present(hunk.oldText ?? '', hunk.oldStart)
     : { state: basis === 'create' ? 'absent' : 'unavailable' } as const

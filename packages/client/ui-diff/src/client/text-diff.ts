@@ -9,8 +9,11 @@ const MAX_EDIT_LENGTH = 256
 const CONTEXT_LINES = 3
 
 type Span = { text: string; changed: boolean }
+/** One rendered line on the before or after side of a diff section. */
 export type DiffLine = { text: string; number?: number; spans?: Span[] }
+/** Paired or context row inside a comparison section. */
 export type DiffRow = { kind: 'context' | 'change'; before?: DiffLine; after?: DiffLine }
+/** Contiguous group of rows that can be folded when showing unchanged context. */
 export type DiffSection = { rows: DiffRow[]; folded: boolean }
 
 function side(data: JsonValue | undefined): DiffSide {
@@ -26,6 +29,11 @@ function side(data: JsonValue | undefined): DiffSide {
   return { state: 'unavailable' }
 }
 
+/**
+ * Parse an untyped JSON payload into a validated {@link TextDiff}.
+ * @param data - raw entry payload containing optional `before` and `after` sides.
+ * @returns normalized text sides, falling back to `unavailable` for malformed entries.
+ */
 export function textPayload(data: JsonValue): TextDiff {
   const fields = data && typeof data === 'object' && !Array.isArray(data) ? data : {}
   return { before: side(fields.before), after: side(fields.after) }
@@ -50,12 +58,18 @@ function changeSpans(before: DiffLine, after: DiffLine): void {
   after.spans = words.filter(word => !word.removed).map(word => ({ text: word.value, changed: word.added }))
 }
 
-export function compareText({ before, after }: TextDiff): {
+/**
+ * Compute diff sections, intra-line changed spans, display-limit fallback, and newline change flags.
+ * @param comparison - normalized before/after text comparison input.
+ * @returns structured diff sections and summary flags for rendering.
+ */
+export function compareText(comparison: TextDiff): {
   sections: DiffSection[]
   limited: boolean
   changed: boolean
   newline: boolean
 } {
+  const { before, after } = comparison
   const oldText = before.state === 'present' ? before.text : ''
   const newText = after.state === 'present' ? after.text : ''
   const oldStart = before.state === 'present' ? before.start : undefined
@@ -117,6 +131,11 @@ export function compareText({ before, after }: TextDiff): {
   return { sections, limited: false, changed, newline }
 }
 
+/**
+ * Truncate text exceeding the excerpt character budget for oversized comparisons.
+ * @param text - source side text to excerpt.
+ * @returns bounded text with a trailing ellipsis when truncated.
+ */
 export function excerpt(text: string): string {
   return text.length > EXCERPT_CHARS ? text.slice(0, EXCERPT_CHARS) + '…' : text
 }
