@@ -288,8 +288,10 @@ const packageFileExtras: Readonly<Record<string, readonly string[]>> = {
   '@deepseek-ai/dsh-headless': ['lib/json-stream-*.js'],
   // The domain-neutral example is a public plugin with pinned YAML resources.
   '@deepseek-ai/dsh-flow-yaml': ['lib/example.js', 'examples'],
-  // The event invariant and runtime share the durable ledger bundle.
-  '@deepseek-ai/dsh-event-system': ['lib/ledger-*.js'],
+  // The event invariant and runtime share the durable ledger bundle and publish invariant plugins.
+  '@deepseek-ai/dsh-event-system': ['lib/invariant.js', 'lib/ledger-*.js'],
+  '@deepseek-ai/dsh-event-system-http': ['lib/invariant.js'],
+  '@deepseek-ai/dsh-flow-model-native': ['lib/invariant.js'],
 }
 
 function sameStringList(actual: readonly string[] | undefined, expected: readonly string[]): boolean {
