@@ -123,6 +123,7 @@ it('boots the built plugin graph and renders a fixture session end to end', asyn
   within(contextPanel).getByText('Tool definitions')
   within(contextPanel).getByText('Messages')
 
+<<<<<<< HEAD
   // The built ToolRow and DiffBlock share the write fixture's trailing-newline
   // semantics: `hello fixture\n` contributes one addition. Counts belong to the
   // tool row; the diff's line markers are CSS pseudo-elements, absent from textContent.
@@ -146,6 +147,14 @@ it('boots the built plugin graph and renders a fixture session end to end', asyn
   expect(within(writeRow).getAllByText('+1', { exact: true })).toHaveLength(1)
   expect(within(writeRow).getAllByText('-0', { exact: true })).toHaveLength(1)
   expect(writeDiff.textContent).not.toContain('+1 -0')
+=======
+  const writeRow = document.querySelector<HTMLElement>('[data-variant="write"]')
+  if (writeRow === null) throw new Error('fixture write row missing')
+  fireEvent.click(within(writeRow).getByText('View diff', { selector: 'button' }))
+  const diff = await screen.findByRole('region', { name: 'Changes' })
+  await within(diff).findByText('hello fixture')
+  expect(within(diff).getByText('After')).toBeTruthy()
+>>>>>>> 1607d82a7c (Update replay fixtures for the Web diff panel)
 
   // The web render intent reaches the assembled boot graph: the fixture's
   // web_search / web_fetch turns render their keyed WebRow cards, proving the
@@ -169,7 +178,7 @@ it('boots the built plugin graph and renders a fixture session end to end', asyn
   // Every bundle injected its plugin-owned style tag (the loader's CSS path).
   const styleOwners = [...document.head.querySelectorAll('style[data-plugin]')]
     .map(style => style.getAttribute('data-plugin'))
-  for (const plugin of ['@deepseek-ai/dsh-client-ui-layout', '@deepseek-ai/dsh-client-ui-sidebar', '@deepseek-ai/dsh-client-ui-conversation', '@deepseek-ai/dsh-client-ui-tool']) {
+  for (const plugin of ['@deepseek-ai/dsh-client-ui-layout', '@deepseek-ai/dsh-client-ui-sidebar', '@deepseek-ai/dsh-client-ui-conversation', '@deepseek-ai/dsh-client-ui-tool', '@deepseek-ai/dsh-client-ui-diff']) {
     expect(styleOwners).toContain(plugin)
   }
 })

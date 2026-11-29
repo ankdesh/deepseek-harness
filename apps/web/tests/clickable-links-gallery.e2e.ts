@@ -11,7 +11,7 @@
 // - tool rows: write/edit/str_replace_editor/read file links, a failure row
 //   without one, and — expanded — the web-search source links (one non-http
 //   source stays inert) and answer link, the web-fetch URL, the read card's
-//   inert path label and fold toggle, the diff card's inert path header, the
+//   inert path label and fold toggle, the View diff action, the
 //   grep card's fold-only file headers, a failing bash card's exit status, and
 //   a generic tool card's IN/OUT surfaces.
 // Image thumbnails and subagent rows stay out: the first needs real attachment
@@ -384,13 +384,15 @@ describe('web e2e: clickable links gallery', () => {
     // link; the failed write row does not, and neither does str_replace_editor
     // — TOOL_VARIANTS has no entry for it, so it falls to the generic row with
     // no openable path even though its create still joins the produced chips.
-    expect(await page.locator('button[class*="fileLink"]').count()).toBe(7)
+    const fileLinks = page.locator('button[class*="fileLink"]').filter({ hasNotText: /^View diff$/ })
+    expect(await fileLinks.count()).toBe(7)
     // The collapsed web-fetch row's summary is its URL, opened in a new tab.
     const fetchSummaryLink = page.locator(`a[class*="fileLink"][href="${FETCH_URL}"]`)
     expect(await fetchSummaryLink.count()).toBe(1)
     expect(await fetchSummaryLink.getAttribute('target')).toBe('_blank')
 
     await expandTurnProcesses(page)
+    expect(await page.getByRole('button', { name: 'View diff', exact: true }).count()).toBe(6)
     const failedCommands = [
       { description: 'Run the lint gate', long: false },
       { description: LONG_COMMAND_DESCRIPTION, long: true },
@@ -456,7 +458,6 @@ describe('web e2e: clickable links gallery', () => {
       /^Search clickable link styles/,
       /^Fetch /,
       /^Read docs\/guide\.md/,
-      /^Edit src\/tokens\.css/,
       /^Grep linkColor/,
       /Run the lint gate|pnpm run lint/,
       /Build the site/,
@@ -528,6 +529,7 @@ describe('web e2e: clickable links gallery', () => {
     await mentions.first().hover()
     expect(await styleOf(mentions.first(), 'text-decoration-style')).toBe('dotted')
     // The excluded grey affordance: tool-row file links keep their own color.
+<<<<<<< HEAD
     expect(await styleOf(page.locator('button[class*="fileLink"]').first(), 'color')).not.toBe(LINK_BLUE)
 
     // Ordinary message HTTP(S) links delegate to the right Sidebar Browser.
@@ -562,5 +564,8 @@ describe('web e2e: clickable links gallery', () => {
     await guideLink.click()
     await expect.poll(() => browserAddress.inputValue()).toBe(GUIDE_URL)
     expect(tripwire.pageErrors).toEqual([])
+=======
+    expect(await styleOf(fileLinks.first(), 'color')).not.toBe(LINK_BLUE)
+>>>>>>> 1607d82a7c (Update replay fixtures for the Web diff panel)
   }, 90_000)
 })
