@@ -110,7 +110,7 @@ export function applyEditTool(ctx: Context, sandbox: FsSandboxController): void 
       presentationMeta: (_args, value) => ({
         path: value.path,
         diffs: computeHunkDiffs(value.path, value.before, value.after)
-          .map(({ path, oldText, newText }) => ({ path, oldText, newText })),
+          .map(diff => ({ ...diff })),
       }),
     },
     async execute(args: EditToolArgs, exec) {

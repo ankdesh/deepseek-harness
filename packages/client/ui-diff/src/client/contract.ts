@@ -1,0 +1,56 @@
+import type { JsonValue } from '@deepseek-ai/dsh-util-values'
+import type {} from '@deepseek-ai/dsh-client-locale/client'
+import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
+import type { DiffKey } from './locales.ts'
+
+/** One named comparison in the order the caller wants it reviewed. */
+export interface DiffComparison {
+  id: string
+  title: string
+  entries: readonly DiffEntry[]
+}
+
+/** A JSON value delivered to the renderer registered for this format. */
+export interface DiffEntry {
+  id: string
+  label: string
+  format: string
+  data: JsonValue
+}
+
+/** An explicit side of a text or code comparison. */
+export type DiffSide = { state: 'present'; text: string; start?: number }
+  | { state: 'absent' | 'unavailable' }
+
+/** Payload for the built-in text and code formats. */
+export type TextDiff = { before: DiffSide; after: DiffSide }
+
+export interface DiffPanelFace {
+  /**
+   * Open or select the Changes tab in the current session's active pane.
+   * @param comparison - the recorded or proposed content to compare.
+   */
+  open(comparison: DiffComparison): void
+}
+
+declare module '@deepseek-ai/cordis' {
+  interface Context {
+    diffPanel: DiffPanelFace
+  }
+}
+
+declare module '@deepseek-ai/dsh-client-ui-sidebar-right/client' {
+  interface SidebarRightTabParamsMap {
+    diff: { comparison: DiffComparison }
+  }
+}
+
+declare module '@deepseek-ai/dsh-client-ui-slots' {
+  interface LocaleNamespaceMap {
+    diffPanel: DiffKey
+  }
+
+  interface SlotMap {
+    'diff.panel.format': { kind: 'keyed'; scope: 'session'; owner: { entry: DiffEntry } }
+  }
+}

@@ -67,6 +67,7 @@ describe('diffCardModel', () => {
   })
   it('derives a running card from raw edit arguments', () => {
     expect(diffCardModel(running())).toEqual({
+      basis: 'proposed',
       card: { diffs: [{ path: 'notes/demo.txt', oldText: 'hello', newText: 'hello fixture' }] },
     })
   })
@@ -75,6 +76,7 @@ describe('diffCardModel', () => {
     expect(diffCardModel(running({
       argsRaw: '{"file_path":"notes/demo.txt","old_string":"","new_string":"replacement"}',
     }))).toEqual({
+      basis: 'proposed',
       card: { diffs: [{ path: 'notes/demo.txt', oldText: null, newText: 'replacement' }] },
     })
   })
@@ -94,12 +96,13 @@ describe('diffCardModel', () => {
     expect(diffCardModel(running({
       name: 'str_replace_editor',
       argsRaw: JSON.stringify(args),
-    }))).toEqual({ card: { diffs: [diff] } })
+    }))).toEqual({ basis: 'proposed', card: { diffs: [diff] } })
   })
 
   it('preserves str_replace_editor defaults and its settled Generic result', () => {
     const argsRaw = JSON.stringify({ command: 'str_replace', path: 'notes/demo.txt' })
     expect(diffCardModel(running({ name: 'str_replace_editor', argsRaw }))).toEqual({
+      basis: 'proposed',
       card: { diffs: [{ path: 'notes/demo.txt', oldText: null, newText: '' }] },
     })
     expect(diffCardModel(settled({
@@ -124,6 +127,7 @@ describe('diffCardModel', () => {
     expect(diffCardModel(settled({
       meta: { diffs: [{ path: 'notes/demo.txt', oldText: 'a', newText: 'b' }] },
     }))).toEqual({
+      basis: 'applied',
       card: { diffs: [{ path: 'notes/demo.txt', oldText: 'a', newText: 'b' }] },
     })
   })
@@ -134,11 +138,23 @@ describe('diffCardModel', () => {
       call: { name: 'write', argsRaw: writeArgs },
       meta: { diffs: [] },
     }))).toEqual({
+      basis: 'unavailable',
       card: { diffs: [{ path: 'notes/new.txt', oldText: null, newText: 'hello fixture\n' }] },
     })
   })
 
-  it('returns null for errors, malformed args, unrelated tools, and child dispatches', () => {
+  it('distinguishes a recorded create, identical overwrite, and failed write', () => {
+    const call = { name: 'write', argsRaw: JSON.stringify({ file_path: 'sample.sv', content: 'endmodule' }) }
+    expect(diffCardModel(settled({ call, meta: { operation: 'create', diffs: [] } }))).toMatchObject({
+      basis: 'create', card: { diffs: [{ path: 'sample.sv' }] },
+    })
+    expect(diffCardModel(settled({ call, meta: { operation: 'update', diffs: [] } }))).toEqual({
+      basis: 'applied', card: { diffs: [] },
+    })
+    expect(diffCardModel(settled({ call, isError: true }))).toBeNull()
+  })
+
+  it('returns null for missing calls, errors, malformed args, unrelated tools, and child dispatches', () => {
     expect(diffCardModel(settled({ call: null, meta: {} }))).toBeNull()
     expect(diffCardModel(settled({ isError: true }))).toBeNull()
     expect(diffCardModel(running({ argsRaw: '{' }))).toBeNull()
@@ -168,6 +184,7 @@ describe('diffCardModel', () => {
       call: { name: 'write', argsRaw: writeArgs },
       meta,
     }))).toEqual({
+      basis: 'unavailable',
       card: { diffs: [{ path: 'notes/new.txt', oldText: null, newText: 'hello fixture\n' }] },
     })
   })

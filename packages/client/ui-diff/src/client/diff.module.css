@@ -1,0 +1,144 @@
+.panel {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  height: 100%;
+  overflow: auto;
+  color: var(--dsw-alias-label-primary);
+}
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  background: var(--dsw-alias-markdown-code-block);
+}
+
+.header h2,
+.entry h3 {
+  margin: 0;
+  font: var(--dsw-font-sm-14);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.entry,
+.empty {
+  margin: 0;
+  padding: 0 16px 16px;
+  min-width: 0;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.controls button,
+.controls select {
+  max-width: 100%;
+  min-height: 28px;
+  border: 0.5px solid var(--dsw-alias-label-tertiary);
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.controls button[aria-pressed='true'] {
+  background: var(--dsw-alias-markdown-code-block);
+  font-weight: 600;
+}
+
+.text {
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.comparison {
+  padding: 8px;
+  overflow: auto;
+  background: var(--dsw-alias-markdown-code-block);
+  border-radius: 6px;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: minmax(2ch, max-content) 1ch minmax(0, 1fr);
+  padding: 2px 4px;
+  gap: 4px;
+  min-height: 1.5em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[data-format='code'] .line,
+.excerpt {
+  font: var(--dsw-font-markdown-code-block);
+}
+
+[data-format='code'] .line {
+  tab-size: 4;
+}
+
+.number {
+  text-align: right;
+  color: var(--dsw-alias-label-secondary);
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.sign {
+  font-weight: 600;
+  user-select: none;
+}
+
+.line[data-change='+'] {
+  --diff-color: var(--dsw-alias-state-success-primary);
+}
+
+.line[data-change='-'] {
+  --diff-color: var(--dsw-alias-state-error-primary);
+}
+
+.line[data-change] {
+  background: color-mix(in srgb, var(--diff-color) 12%, transparent);
+}
+
+.line[data-change] .sign {
+  color: var(--diff-color);
+}
+
+.content mark {
+  background: color-mix(in srgb, var(--diff-color) 30%, transparent);
+  color: inherit;
+  border-radius: 2px;
+}
+
+.fold {
+  margin-block: 3px;
+}
+
+.fold summary {
+  padding: 3px 6px;
+  cursor: pointer;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.excerpt {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

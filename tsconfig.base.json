@@ -339,6 +339,8 @@
       "@deepseek-ai/dsh-client-ui-primitives/client": ["./packages/client/ui-primitives/src/client/index.ts"],
       "@deepseek-ai/dsh-client-ui-dockkit": ["./packages/client/ui-dockkit/src"],
       "@deepseek-ai/dsh-client-ui-dockkit/client": ["./packages/client/ui-dockkit/src/client/index.ts"],
+      "@deepseek-ai/dsh-client-ui-diff": ["./packages/client/ui-diff/src"],
+      "@deepseek-ai/dsh-client-ui-diff/client": ["./packages/client/ui-diff/src/client"],
       "@deepseek-ai/dsh-client-ui-sidebar-right": ["./packages/client/ui-sidebar-right/src"],
       "@deepseek-ai/dsh-client-ui-sidebar-right/client": ["./packages/client/ui-sidebar-right/src/client"],
       "@deepseek-ai/dsh-client-ui-sidebar-documentpreview": ["./packages/client/ui-sidebar-documentpreview/src"],

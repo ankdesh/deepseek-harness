@@ -47,6 +47,7 @@
     "@ankdesh/dsh-client-ui-settings-general",
     "@ankdesh/dsh-client-ui-sidebar",
     "@ankdesh/dsh-client-ui-sidebar-right",
+    "@ankdesh/dsh-client-ui-diff",
     "@ankdesh/dsh-client-ui-theme",
     "@ankdesh/dsh-client-ui-tool",
     "@ankdesh/dsh-client-ui-user-questions",

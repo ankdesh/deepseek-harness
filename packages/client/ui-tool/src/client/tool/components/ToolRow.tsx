@@ -61,6 +61,7 @@ export interface ToolRowProps {
   terminal?: TerminalCardModel | null | undefined
   /** Diff card with inline totals colored on header hover and while expanded. */
   diff?: DiffCardModel | null | undefined
+  onOpenDiff?: (() => void) | undefined
   read?: ReadCardModel | null | undefined
   /**
    * Image-card material for a call whose result is an image (derived by
@@ -182,6 +183,7 @@ export const ToolRow = memo(function ToolRow({
   errorSummary,
   terminal,
   diff,
+  onOpenDiff,
   read,
   image,
   renderSlot,
@@ -207,7 +209,7 @@ export const ToolRow = memo(function ToolRow({
   const terminalBody = useMemo(() => terminal === undefined || terminal === null
     ? null
     : localizeTerminalCardModel(terminal, t), [terminal, t])
-  const diffBody = diff ?? null
+  const diffBody = onOpenDiff === undefined && diff?.card.diffs.length ? diff : null
   const readBody = read ?? null
   const imageBody = image !== undefined && image !== null && renderSlot !== undefined && loadImage !== undefined
     ? image
@@ -234,8 +236,12 @@ export const ToolRow = memo(function ToolRow({
   const summaryText = failureLine ?? normalSummary
   // Diff totals remain visible after the optional summary suffix.
   const diffStat = useMemo(() => diffBody === null ? null : diffTotals(diffBody.card.diffs), [diffBody])
+  const diffGroupLabel = useMemo(
+    () => onOpenDiff !== undefined && diff ? t('diff.changeGroups', { count: diff.card.diffs.length }) : null,
+    [diff, onOpenDiff, t],
+  )
   const settledWithCue = state === 'error' || state === 'stopped'
-  const suffix = settledWithCue ? null : summarySuffix ?? null
+  const suffix = settledWithCue ? null : summarySuffix ?? diffGroupLabel
   const totals = settledWithCue ? null : diffStat
   const openFile = useMemo(() => filePath !== undefined && onOpenFile !== undefined && !settledWithCue
     ? (event: MouseEvent<HTMLButtonElement>) => {
@@ -260,7 +266,7 @@ export const ToolRow = memo(function ToolRow({
   // The code variant's program renders through CodeBlock (shiki), so only its
   // output joins the IN/OUT card; every other variant's input does too.
   const cardBody = variant === 'code' ? null : bodyText
-  const collapsedContent = useMemo(() => summaryText !== '' && (
+  const collapsedContent = useMemo(() => (summaryText !== '' || onOpenDiff !== undefined) && (
     /* An empty summary drops the separator with it (a row that is only
        its title shows no trailing dot). */
     <>
@@ -323,6 +329,19 @@ export const ToolRow = memo(function ToolRow({
         </span>
       )}
       {exitLabel !== null && <ExitCodeBadge label={exitLabel} />}
+      {onOpenDiff !== undefined && !settledWithCue && (
+        <button
+          type="button"
+          className={css.fileLink}
+          onKeyDown={summaryLinkKeyDown}
+          onClick={(event) => {
+            event.stopPropagation()
+            onOpenDiff()
+          }}
+        >
+          {t('diff.view')}
+        </button>
+      )}
       {suffix !== null && (
         <TextShimmer className={css.summarySuffix}>{suffix}</TextShimmer>
       )}
@@ -333,7 +352,7 @@ export const ToolRow = memo(function ToolRow({
       )}
     </>
   ), [summaryLinkKeyDown, fileContextMenuProps, urlContextMenuProps, linkHref, openFile, fileTargets, openTarget,
-    fileTargetContextMenuProps, state, suffix, totals, summaryText, exitLabel])
+    fileTargetContextMenuProps, state, suffix, totals, summaryText, exitLabel, onOpenDiff, settledWithCue, t])
   const expandedContent = useMemo(() => open ? (
     <div className={clsx(css.bodyWrap, detailsBody !== null && css.detailsBodyWrap)}>
       {askQuestionBody !== null

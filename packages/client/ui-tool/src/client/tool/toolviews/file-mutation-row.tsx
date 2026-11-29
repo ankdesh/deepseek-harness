@@ -1,14 +1,16 @@
 import { toolFileInject, type ToolFileInjected } from '../file-menu.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import { IconEditOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { DiffPanelFace } from '@deepseek-ai/dsh-client-ui-diff/client'
+import type { HostObservable, InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ToolCallViewProps } from '../../contract/slots.ts'
-import { diffCardModel } from '../models/diff-card-model.ts'
+import { diffCardModel, fileDiffPayload } from '../models/diff-card-model.ts'
 import { toolRowModel } from '../models/tool-call-model.ts'
 import { ToolRow } from '../components/ToolRow.tsx'
 import { CONVERSATION_NS as NS } from '../../locale.ts'
 
-type FileMutationRowProps = ToolCallViewProps & ToolFileInjected & PropsLocale<'conversation'>
+type PanelHook = { hooks: { diffPanel: HostObservable<DiffPanelFace | undefined> } }
+type FileMutationRowProps = ToolCallViewProps & ToolFileInjected & PropsLocale<'conversation'> & Partial<InjectFace<PanelHook>>
 const FILE_MUTATION_ICON = <IconEditOutlineRegular size={14} />
 
 const CONTENT_FIELDS = ['content', 'old_string', 'new_string']
@@ -32,7 +34,7 @@ function contentKilobytes(block: FileMutationRowProps['block']): number | null {
  * settlement, with the applied diff available once the call settles.
  */
 export function FileMutationRow({
-  toolName, block, cwd, home, openFile, useContextMenu, sessionId, resolveFilePath, inspect, useDisclosure, t,
+  toolName, block, callId, cwd, home, openFile, useContextMenu, sessionId, resolveFilePath, inspect, useDisclosure, t, useDiffPanel,
 }: FileMutationRowProps) {
   const { getTriggerProps } = useContextMenu()
   const model = toolRowModel(toolName, block, cwd, home)
@@ -40,6 +42,18 @@ export function FileMutationRow({
   const diff = diffCardModel(block)
   const kilobytes = contentKilobytes(block)
   const size = kilobytes === null ? null : t('tool.preparing.content', { kilobytes })
+  const panel = useDiffPanel?.(value => value)
+  const panelPath = diff?.card.diffs[0]?.path ?? model.summary
+  const openDiff = panel && diff ? () => panel.open({
+    id: callId,
+    title: diff.basis === 'proposed' ? `${t('diff.proposed')} · ${panelPath}` : panelPath,
+    entries: diff.card.diffs.map((hunk, index, hunks) => ({
+      id: String(index),
+      label: hunks.length < 2 ? hunk.path : `${hunk.path} (${index + 1}/${hunks.length})`,
+      format: /\.(txt|md|rst|adoc)$/i.test(hunk.path) || !/\.[^/\\]+$/.test(hunk.path) ? 'text' : 'code',
+      data: fileDiffPayload(hunk, diff.basis),
+    })),
+  }) : undefined
   return (
     <ToolRow
       fileContextMenuProps={getTriggerProps(path === undefined ? undefined : () => ({
@@ -56,6 +70,7 @@ export function FileMutationRow({
       output={model.output}
       errorSummary={model.errorSummary}
       diff={diff}
+      onOpenDiff={openDiff}
       state={model.state}
       filePath={model.filePath}
       fileTargets={model.fileTargets}
@@ -73,10 +88,18 @@ export const fileMutationToolview = {
   name: 'file-mutation-toolview',
   inject: ['slots', 'sessions'],
   apply(ctx: Context): void {
+    const hooks: PanelHook['hooks'] = {
+      diffPanel: {
+        getSnapshot: () => ctx.get('diffPanel') as DiffPanelFace | undefined,
+        subscribe: notify => ctx.on('internal/service', (name) => { if (name === 'diffPanel') notify() }),
+      },
+    }
+    const fileInject = toolFileInject(ctx)
+    const inject = (sessionId: Parameters<typeof fileInject>[0]) => ({ ...fileInject(sessionId), hooks })
     ctx.slots.inject('tool.call.toolview', function* () {
-      yield ctx.slots.register({ name: 'tool.call.toolview', key: 'apply_patch', locale: NS, inject: toolFileInject(ctx) }, FileMutationRow)
-      yield ctx.slots.register({ name: 'tool.call.toolview', key: 'edit', locale: NS, inject: toolFileInject(ctx) }, FileMutationRow)
-      yield ctx.slots.register({ name: 'tool.call.toolview', key: 'write', locale: NS, inject: toolFileInject(ctx) }, FileMutationRow)
+      yield ctx.slots.register({ name: 'tool.call.toolview', key: 'apply_patch', locale: NS, inject }, FileMutationRow)
+      yield ctx.slots.register({ name: 'tool.call.toolview', key: 'edit', locale: NS, inject }, FileMutationRow)
+      yield ctx.slots.register({ name: 'tool.call.toolview', key: 'write', locale: NS, inject }, FileMutationRow)
     })
   },
 }

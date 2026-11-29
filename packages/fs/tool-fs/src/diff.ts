@@ -53,7 +53,13 @@ export function computeHunkDiffs(path: string, before: string, after: string): F
         newLines.push(text)
       }
     }
-    diffs.push({ path, oldText: oldLines.length > 0 ? oldLines.join('\n') : null, newText: newLines.join('\n') })
+    diffs.push({
+      path,
+      oldText: oldLines.length > 0 ? oldLines.join('\n') : null,
+      newText: newLines.join('\n'),
+      ...(oldLines.length > 0 && { oldStart: hunk.oldStart }),
+      ...(newLines.length > 0 && { newStart: hunk.newStart }),
+    })
   }
   return diffs
 }

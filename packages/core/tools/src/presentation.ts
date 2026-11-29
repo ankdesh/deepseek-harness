@@ -37,6 +37,9 @@ export interface FileDiff {
   oldText: string | null
   /** Content after the change. */
   newText: string
+  /** First line of each recorded fragment, when known. */
+  oldStart?: number
+  newStart?: number
 }
 
 /**
