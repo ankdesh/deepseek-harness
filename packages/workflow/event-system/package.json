@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-event-system",
   "description": "Conversation-local persistent event agents and host-owned execution budgets",
-  "version": "0.2.2-rc.5",
+  "version": "0.2.3-alpha.3",
   "type": "module",
   "main": "lib/index.js",
   "types": "lib/types/index.d.ts",
@@ -69,7 +69,7 @@
     "@deepseek-ai/dsh-storage-sqlite": "workspace:*",
     "@deepseek-ai/dsh-system-prompt": "workspace:*",
     "@deepseek-ai/dsh-token-meter": "workspace:*",
-    "@deepseek-ai/dsh-tool-executor-native": "workspace:*",
+    "@deepseek-ai/dsh-tool-registry-native": "workspace:*",
     "@deepseek-ai/dsh-tool-goal": "workspace:*",
     "@deepseek-ai/dsh-tools": "workspace:*",
     "@deepseek-ai/dsh-util-values": "workspace:*",

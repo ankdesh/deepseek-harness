@@ -17,7 +17,7 @@ import Sessions from '@deepseek-ai/dsh-session'
 import Projections from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import Tools from '@deepseek-ai/dsh-tools'
-import * as NativeTools from '@deepseek-ai/dsh-tool-executor-native'
+import * as NativeTools from '@deepseek-ai/dsh-tool-registry-native'
 import Storage from '@deepseek-ai/dsh-storage'
 import * as StorageSqlite from '@deepseek-ai/dsh-storage-sqlite'
 import * as StorageDomain from '@deepseek-ai/dsh-storage-domain'
@@ -115,7 +115,7 @@ export async function boot(root?: string) {
     ['@deepseek-ai/dsh-session-projection', Projections],
     ['@deepseek-ai/dsh-system-prompt', SystemPrompt],
     ['@deepseek-ai/dsh-tools', Tools],
-    ['@deepseek-ai/dsh-tool-executor-native', NativeTools],
+    ['@deepseek-ai/dsh-tool-registry-native', NativeTools],
     ['@deepseek-ai/dsh-agent', AgentRegistry],
     ['@deepseek-ai/dsh-session-persistence-jsonl', JsonlPersistence],
     ['@deepseek-ai/dsh-token-meter', TokenMeter],

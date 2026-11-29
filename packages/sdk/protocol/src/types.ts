@@ -75,6 +75,8 @@ export interface SessionPromptParams {
   sessionId: string
   /** The prompt content blocks, sent verbatim as the user message. */
   contentBlocks: SdkPromptContentBlock[]
+  /** User time zone for this prompt: UTC or IANA Area/Location. Omitted: the runtime samples its process zone for this prompt. */
+  timeZone?: string
 }
 
 /** Inline raster input admitted into the runtime's durable attachment store. */
@@ -103,6 +105,8 @@ export interface SessionQueryParams {
   sessionId: SessionId
   /** Ordered prompt blocks; a native command occupies its only text block and may accompany encoded images. */
   contentBlocks: SdkPromptContentBlock[]
+  /** User time zone for this prompt: UTC or IANA Area/Location. Omitted: the runtime samples its process zone for this prompt. */
+  timeZone?: string
 }
 
 /**
@@ -216,7 +220,12 @@ export interface SdkFlowProgress { sessionId: string; flow: FlowSummary }
 /** Caller-selected participant for flow reads and commands. */
 export interface SdkFlowSessionParams { sessionId: string }
 /** Start a published flow; acceptance does not imply completion. */
-export interface SdkFlowStartParams extends SdkFlowSessionParams { definition: FlowRef; context: string; inputs: JsonValue; requestId: string }
+export interface SdkFlowStartParams extends SdkFlowSessionParams {
+  definition: FlowRef
+  context: string
+  inputs: JsonValue
+  requestId: string
+}
 /** Exact execution read within a participating conversation. */
 export interface SdkFlowReadParams extends SdkFlowSessionParams { executionId: string }
 /** Revision-checked designer control. */

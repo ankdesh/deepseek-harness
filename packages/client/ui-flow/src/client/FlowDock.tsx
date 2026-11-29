@@ -1,6 +1,6 @@
 /** Flow progress and exact revision controls. */
 import { useState } from 'react'
-import type { InjectFace, PropsLocale, PropsRuntime, HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
+import type { InjectFace, PropsLocale, PropsRuntime, HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { FlowSummary, FlowControl } from '@deepseek-ai/dsh-flow/types'
 import type { RemoteResult } from '@deepseek-ai/dsh-api-remotes/client'
 import css from './FlowDock.module.css'

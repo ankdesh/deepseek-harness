@@ -1,5 +1,5 @@
 /** Progress read that refreshes on committed host events and connection reset. */
-import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
+import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { FlowSummary } from '@deepseek-ai/dsh-flow/types'
 import type { RemoteResult } from '@deepseek-ai/dsh-api-remotes/client'
 /** Authoritative read and matching event notification. */

@@ -5,11 +5,12 @@ import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
+import type {} from '@deepseek-ai/dsh-client-ui-slots/client'
 import { FlowDock, type FlowInjected } from './FlowDock.tsx'
 import { createFlowSource } from './source.ts'
 import { en, zh, type FlowKey } from './locales.ts'
 export { FlowDock } from './FlowDock.tsx'
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     flow: FlowKey
   }

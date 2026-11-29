@@ -27,24 +27,24 @@ id: 2026-11-21-ankdesh-s-workflow-v4
 baseline: false
 changes:
   - root: "event:agent/inbox/spliced"
-    previous: "2026-11-05-timeline-priority-notice"
-    after: "46090cf0fbb8a94f6e24c36e1b7d3cf40a17996a574d0b0f97560a883880b508"
+    previous: "2026-11-24-todo-reminder-source"
+    after: "9241f2e2b5a45d059a3b9d72aba13a2bf53a57dd581fbc082e9524e289bbd242"
     decision: same-version
   - root: "event:developer/message"
-    previous: "2026-11-05-timeline-priority-notice"
-    after: "8644975e000a8668251093ea67807298c3fcc98383fc86e1a49289252fb90289"
+    previous: "2026-11-24-todo-reminder-source"
+    after: "446e492a50c18e00a653326a67a79743aa18e25a4ce25e7b630bab5c176bf3ff"
     decision: same-version
   - root: "event:s-workflow/change"
     previous: null
     after: "5832041181a54bc40c4df139806297cf3b2da4e6b6d3590f9da8b67a038134d9"
     decision: same-version
   - root: "event:session/title-llm-request"
-    previous: "2026-11-05-timeline-priority-notice"
-    after: "1b824394130167708f30b41973e842a9226641aa78771f0380103027ee6bac6f"
+    previous: "2026-11-24-todo-reminder-source"
+    after: "7961a6b6d37e7b6716e5d45d730656347dc4d9a39e63e651cfbbd2feab399100"
     decision: same-version
   - root: "event:user/message"
-    previous: "2026-11-05-timeline-priority-notice"
-    after: "7ddf7564ccb8e68b52e18e90981ccbce55596bb2fcb8cf81b6e91dd51a5f75a3"
+    previous: "2026-11-24-todo-reminder-source"
+    after: "52484dfaaf5d7c3c85ac0e06f6ee9a2f7a70454171aa13d7003eecaf20b07d33"
     decision: same-version
 ```
 

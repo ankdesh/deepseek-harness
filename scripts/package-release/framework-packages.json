@@ -1,5 +1,5 @@
 {
-  "upstreamCommit": "2e39e70496aa02986ca6a820c5d497e816b69d7e",
+  "upstreamCommit": "841f76d3c51966375ebed9b25512ebce4ac02079",
   "roots": [
     "@ankdesh/ankdesh-event-system",
     "@ankdesh/ankdesh-event-system-http",
@@ -111,8 +111,8 @@
     "@ankdesh/dsh-token-meter",
     "@ankdesh/dsh-tool-ask-user",
     "@ankdesh/dsh-tool-call-timeout-policy",
-    "@ankdesh/dsh-tool-executor-native",
-    "@ankdesh/dsh-tool-executor-ptc",
+    "@ankdesh/dsh-tool-registry-native",
+    "@ankdesh/dsh-tool-registry-ptc",
     "@ankdesh/dsh-tool-goal",
     "@ankdesh/dsh-tools",
     "@ankdesh/dsh-typert-loader",
