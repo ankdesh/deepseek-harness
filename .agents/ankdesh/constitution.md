@@ -6,9 +6,13 @@
 - Record the owner's decisions here through normal review. Give a fork exception its scope, rationale, and verification. Follow upstream rules in other cases.
 - Put new behavior in Cordis plugins, bundles, and named dsh profiles. Record each necessary upstream edit in its own focused commit and link the owning Agent Note. Keep product configuration and deployment in the product repository.
 
-## One checkout
+## Feature worktrees
 
-Only one agent edits at a time. Start a task branch from ankdesh-dsh. Before handing over, make a local commit, then record the branch, commit, checks run and their results, open issues, and next action in handoff.local.md beside this file. The incoming agent compares the record with git status and HEAD before editing. Resolve differences with the outgoing agent or the owner. Keep credentials out of the handoff. Record durable decisions here or in the owning Agent Note.
+Use one branch and one Git worktree for each independent feature. Start the branch from `ankdesh-dsh`. Use a different base only when the feature needs changes from that branch.
+
+Agents can work in parallel. Assign one editing agent to each worktree. That agent edits, tests, and commits in its assigned worktree. Coordinate updates to shared branches and merge one feature at a time. If tests run at the same time, give each worktree its own state directory and ports as needed.
+
+Before handing over a worktree, make a local commit. In that worktree's `handoff.local.md` beside this file, record the branch, commit, check results, open issues, and next action. The incoming agent compares the record with `git status` and `HEAD` before editing. Resolve differences with the outgoing agent or the owner. Keep credentials out of the handoff. Record durable decisions here or in the owning Agent Note.
 
 ## Upstream updates
 
