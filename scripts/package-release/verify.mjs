@@ -119,7 +119,7 @@ try {
       for(const local of profile.localBundles) {
         const bundle=resolve(product,local),manifest=JSON.parse(readFileSync(join(bundle,'package.json'),'utf8'));
         const destination=join(directory,'node_modules',manifest.name);mkdirSync(destination,{recursive:true});
-        for(const pattern of manifest.files||[])for(const file of globSync(pattern,{cwd:bundle}))cpSync(join(bundle,file),join(destination,file),{recursive:true});
+        for(const pattern of manifest.files||[]){const files=globSync(pattern,{cwd:bundle});if(!files.length&&existsSync(join(bundle,pattern)))files.push(pattern);for(const file of files)cpSync(join(bundle,file),join(destination,file),{recursive:true});}
         cpSync(join(bundle,'package.json'),join(destination,'package.json'));
       }
       await run(process.execPath,['probe.mjs'],directory,name+'-locked-graph');
