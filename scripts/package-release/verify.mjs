@@ -75,7 +75,7 @@ try {
     for(const filename of ['package.json','package-lock.json'])cpSync(join(product,filename),join(output,'development',filename));
     for(const [name,profile]of Object.entries(recipe.profiles)) {
       const directory=join(output,name);mkdirSync(directory);
-      const dependencies={'@ankdesh/dsh':release.releaseId,'@ankdesh/ankdesh-product-tools':release.releaseId};
+      const dependencies={...release.profiles[name].roots};
       for(const local of profile.localBundles) {
         const bundle=resolve(product,local),manifest=JSON.parse(readFileSync(join(bundle,'package.json'),'utf8'));
         const stagedBundle=join(output,'local-packages',manifest.name.split('/').at(-1));
