@@ -25,7 +25,11 @@ try{
   await delay(100);
  }
  if(new URL(match[1]).origin!==`http://127.0.0.1:${port}`)throw new Error('Assembled web readiness URL does not match the private test port.');
- let response=await fetch(match[1],{redirect:'manual',signal:AbortSignal.timeout(5000)});
+ let response;
+ while(!response){
+  try{response=await fetch(match[1],{redirect:'manual',signal:AbortSignal.timeout(5000)});}
+  catch(error){if(Date.now()>deadline)throw error;await delay(100);}
+ }
  const cookie=response.headers.getSetCookie().map(value=>value.split(';')[0]).join('; ');
  const headers=cookie?{cookie}:{};
  if(response.status>=300&&response.status<400)response=await fetch(new URL(response.headers.get('location'),match[1]),{headers,signal:AbortSignal.timeout(5000)});
