@@ -78,7 +78,11 @@ try {
       const dependencies={'@ankdesh/dsh':release.releaseId,'@ankdesh/ankdesh-product-tools':release.releaseId};
       for(const local of profile.localBundles) {
         const bundle=resolve(product,local),manifest=JSON.parse(readFileSync(join(bundle,'package.json'),'utf8'));
-        const text=await run('npm',['pack','--workspaces=false','--ignore-scripts','--json','--pack-destination',directory],bundle,name+'-pack-'+manifest.name.split('/').at(-1));
+        const stagedBundle=join(output,'local-packages',manifest.name.split('/').at(-1));
+        mkdirSync(dirname(stagedBundle),{recursive:true});
+        cpSync(bundle,stagedBundle,{recursive:true,filter:path=>!relative(bundle,path).split('/').includes('node_modules')});
+        writeFileSync(join(stagedBundle,'package.json'),JSON.stringify(candidateManifest(manifest,new Map(release.packages.map(pkg=>[pkg.name,pkg.version]))),null,2)+'\n');
+        const text=await run('npm',['pack','--workspaces=false','--ignore-scripts','--json','--pack-destination',directory],stagedBundle,name+'-pack-'+manifest.name.split('/').at(-1));
         dependencies[manifest.name]='file:'+JSON.parse(text)[0].filename;
       }
       const installManifest={name:name+'-install',private:true,type:'module',dependencies};
