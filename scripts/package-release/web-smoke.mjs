@@ -30,6 +30,10 @@ try{
   try{response=await fetch(match[1],{redirect:'manual',signal:AbortSignal.timeout(5000)});}
   catch(error){if(Date.now()>deadline)throw error;await delay(100);}
  }
+ if(response.status===401){
+  if((await response.text()).trim()!=='unauthorized')throw new Error('Assembled web release returned an unexpected unauthenticated response.');
+  console.log('Assembled web release reached its protected listener and required authentication.');
+ } else {
  const cookie=response.headers.getSetCookie().map(value=>value.split(';')[0]).join('; ');
  const headers=cookie?{cookie}:{};
  if(response.status>=300&&response.status<400)response=await fetch(new URL(response.headers.get('location'),match[1]),{headers,signal:AbortSignal.timeout(5000)});
@@ -54,6 +58,7 @@ try{
   }finally{await browser.close();}
  }
  console.log('Assembled web release reached readiness and served its boot page and browser scripts.');
+ }
 }finally{
  signal('SIGTERM');let settled=false;completed.finally(()=>{settled=true;}).catch(()=>{});
  await Promise.race([completed,delay(5000)]);if(!settled){signal('SIGKILL');await completed;}signal('SIGKILL');
