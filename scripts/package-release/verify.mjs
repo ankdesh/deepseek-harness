@@ -126,10 +126,13 @@ try {
       await run(process.execPath,[join(directory,'node_modules/@ankdesh/dsh/lib/bin.js'),'--profile',name,'--dump-config'],directory,name+'-locked-config');
       const assembly=`
         import {assembleProduct} from '@ankdesh/ankdesh-product-tools';
-        import {cpSync,writeFileSync} from 'node:fs';import {resolve} from 'node:path';
+        import {cpSync,readFileSync,writeFileSync} from 'node:fs';import {resolve} from 'node:path';
         const output=resolve('assembled');
         assembleProduct({from:process.cwd(),output,roots:${JSON.stringify(['@ankdesh/dsh','@ankdesh/ankdesh-product-tools',...profile.bundles])},releaseManifest:resolve('release-manifest.json'),releaseManifestSha256:${JSON.stringify(releaseManifestSha256)}});
         for (const file of ${JSON.stringify(JSON.parse(readFileSync(join(product,'harness.product.json'),'utf8')).releaseFiles)}) cpSync(${JSON.stringify(product)}+'/'+file,resolve(output,file),{recursive:true});
+        cpSync(${JSON.stringify(join(dirname(product),'runtime'))},resolve(output,'runtime'),{recursive:true});
+        cpSync(${JSON.stringify(join(dirname(product),'config/services.json'))},resolve(output,'config/services.json'),{recursive:true});
+        const launcher=resolve(output,'scripts/service-launch.mjs');writeFileSync(launcher,readFileSync(launcher,'utf8').replace('../../runtime/service-config.mjs','../runtime/service-config.mjs'));
         writeFileSync(resolve(output,'harness.product.json'),JSON.stringify({defaultProfile:${JSON.stringify(name)},profiles:{[${JSON.stringify(name)}]:${JSON.stringify(profile)}}}));
       `;
       writeFileSync(join(directory,'assembly.mjs'),assembly);
