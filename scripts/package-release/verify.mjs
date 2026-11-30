@@ -87,13 +87,6 @@ try {
       }
       const installManifest={name:name+'-install',private:true,type:'module',dependencies};
       writeFileSync(join(directory,'package.json'),JSON.stringify(installManifest,null,2)+'\n');
-      const developmentLock=join(product,'package-lock.json');
-      if(existsSync(developmentLock)){
-        const lock=JSON.parse(readFileSync(developmentLock,'utf8'));lock.name=installManifest.name;
-        for(const key of Object.keys(lock.packages||{}))if(!key.startsWith('node_modules/')||lock.packages[key].link)delete lock.packages[key];
-        lock.packages['']=installManifest;
-        writeFileSync(join(directory,'package-lock.json'),JSON.stringify(lock,null,2)+'\n');
-      }
       npmrc(directory);
       await run('npm',['install','--omit=dev','--ignore-scripts','--no-audit','--no-fund'],directory,name+'-install');
       cpSync(join(source,'release-manifest.json'),join(directory,'release-manifest.json'));
