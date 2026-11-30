@@ -19,7 +19,7 @@ const completed=new Promise((done,fail)=>{child.on('error',fail);child.on('close
 const signal=value=>{try{process.kill(-child.pid,value);}catch(error){if(error.code!=='ESRCH')throw error;}};
 try{
  const deadline=Date.now()+60000;let match;
- while(!(match=/^dsh web: (http:\/\/\S+)/m.exec(log))){
+ while(!(match=/^(?:dsh web|AI Assistant): (http:\/\/\S+)/m.exec(log))){
   if(child.exitCode!==null||child.signalCode!==null)throw new Error('Assembled web release exited before readiness.');
   if(Date.now()>deadline)throw new Error('Assembled web release did not announce readiness within 60 seconds.');
   await delay(100);
