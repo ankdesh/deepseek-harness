@@ -12,7 +12,8 @@ const reservation=createServer();reservation.listen(0,'127.0.0.1');await once(re
 const port=reservation.address().port;await new Promise(done=>reservation.close(done));
 const env={...process.env,ASSISTANT_STATE:resolve(root,'TEMP_smoke_state'),ASSISTANT_HOST:'127.0.0.1',ASSISTANT_PORT:String(port)};
 const launch=playwright?[resolve(root,'scripts/launch.mjs'),'workflow-author','--host','127.0.0.1','--port',String(port)]:[resolve(root,'deployment/launch.mjs')];
-const child=spawn(process.execPath,[...launch,'--no-open'],{cwd:root,env,detached:true,stdio:['ignore','pipe','pipe']});
+const bind=playwright?[]:['--host','127.0.0.1','--port',String(port)];
+const child=spawn(process.execPath,[...launch,...bind,'--no-open'],{cwd:root,env,detached:true,stdio:['ignore','pipe','pipe']});
 let log='';child.stdout.on('data',bytes=>{log+=bytes;});child.stderr.on('data',bytes=>{log+=bytes;});
 const completed=new Promise((done,fail)=>{child.on('error',fail);child.on('close',done);});
 const signal=value=>{try{process.kill(-child.pid,value);}catch(error){if(error.code!=='ESRCH')throw error;}};

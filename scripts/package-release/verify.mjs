@@ -8,9 +8,9 @@ import {pathToFileURL} from 'node:url';
 import {archiveRegistry} from './registry.mjs';
 import {candidateManifest} from './consumer-manifest.mjs';
 import {stageSpecCandidate} from './spec2gds-candidate.mjs';
-const {values}=parseArgs({options:{from:{type:'string'},product:{type:'string'},out:{type:'string'},development:{type:'boolean',default:false},'offline-registry':{type:'string'}}});
+const {values}=parseArgs({options:{from:{type:'string'},product:{type:'string'},'built-product':{type:'string'},out:{type:'string'},development:{type:'boolean',default:false},'offline-registry':{type:'string'}}});
 if(!values.from||!values.product||!values.out)throw new Error('Usage: verify.mjs --from RELEASE_DIRECTORY --product PRODUCT --out NEW_DIRECTORY [--development]');
-const source=resolve(values.from),product=resolve(values.product),output=resolve(values.out);
+const source=resolve(values.from),product=resolve(values.product),builtProduct=resolve(values['built-product']||values.product),output=resolve(values.out);
 if(existsSync(output))throw new Error(`Output already exists: ${output}`);mkdirSync(output,{recursive:true});
 const releaseBytes=readFileSync(join(source,'release-manifest.json'));
 const releaseManifestSha256=createHash('sha256').update(releaseBytes).digest('hex');
@@ -77,7 +77,7 @@ try {
       const directory=join(output,name);mkdirSync(directory);
       const dependencies={...release.profiles[name].roots};
       for(const local of profile.localBundles) {
-        const bundle=resolve(product,local),manifest=JSON.parse(readFileSync(join(bundle,'package.json'),'utf8'));
+        const bundle=resolve(builtProduct,local),manifest=JSON.parse(readFileSync(join(bundle,'package.json'),'utf8'));
         const stagedBundle=join(output,'local-packages',manifest.name.split('/').at(-1));
         mkdirSync(dirname(stagedBundle),{recursive:true});
         cpSync(bundle,stagedBundle,{recursive:true,filter:path=>!relative(bundle,path).split('/').includes('node_modules')});
@@ -126,10 +126,11 @@ try {
       await run(process.execPath,[join(directory,'node_modules/@ankdesh/dsh/lib/bin.js'),'--profile',name,'--dump-config'],directory,name+'-locked-config');
       const assembly=`
         import {assembleProduct} from '@ankdesh/ankdesh-product-tools';
-        import {cpSync,readFileSync,writeFileSync} from 'node:fs';import {resolve} from 'node:path';
+        import {cpSync,mkdirSync,readFileSync,realpathSync,rmSync,writeFileSync} from 'node:fs';import {dirname,resolve} from 'node:path';
         const output=resolve('assembled');
         assembleProduct({from:process.cwd(),output,roots:${JSON.stringify(['@ankdesh/dsh','@ankdesh/ankdesh-product-tools',...profile.bundles])},releaseManifest:resolve('release-manifest.json'),releaseManifestSha256:${JSON.stringify(releaseManifestSha256)}});
-        for (const file of ${JSON.stringify(JSON.parse(readFileSync(join(product,'harness.product.json'),'utf8')).releaseFiles)}) cpSync(${JSON.stringify(product)}+'/'+file,resolve(output,file),{recursive:true});
+        for (const name of ${JSON.stringify(profile.bundles)}) { const source=realpathSync(resolve('node_modules',name)),destination=resolve(output,'node_modules',name);mkdirSync(dirname(destination),{recursive:true});rmSync(destination,{recursive:true,force:true});cpSync(source,destination,{recursive:true}); }
+        for (const file of ${JSON.stringify(JSON.parse(readFileSync(join(product,'harness.product.json'),'utf8')).releaseFiles)}) cpSync(${JSON.stringify(builtProduct)}+'/'+file,resolve(output,file),{recursive:true});
         cpSync(${JSON.stringify(join(dirname(product),'runtime'))},resolve(output,'runtime'),{recursive:true});
         cpSync(${JSON.stringify(join(dirname(product),'config/services.json'))},resolve(output,'config/services.json'),{recursive:true});
         const launcher=resolve(output,'scripts/service-launch.mjs');writeFileSync(launcher,readFileSync(launcher,'utf8').replace('../../runtime/service-config.mjs','../runtime/service-config.mjs'));
