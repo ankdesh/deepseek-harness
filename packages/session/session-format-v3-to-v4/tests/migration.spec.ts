@@ -40,6 +40,13 @@ function restoreHistorical(events: readonly SessionFormatEvent[], sourceHeader: 
 }
 
 describe('V3 to V4 source preservation', () => {
+  it('retains historical product workflow events written by the released V3 reader', () => {
+    const legacy = { type: 's-workflow/change', seq: 0, time: 2, data: { kind: 's-workflow/change', version: 1, operation: 'complete' } }
+    expect(migrate([legacy]).events).toEqual([legacy])
+    expect(restore([legacy]).events).toEqual([legacy])
+    expect(restoreHistorical([legacy], header).events).toEqual([legacy])
+  })
+
   it('rejects required V3 developer events while preserving ignorable events and native V4 admission', () => {
     const rows: SessionFormatEvent[] = [
       { type: 'turn/start', seq: 0, time: 1, data: { turn: 1 } },
