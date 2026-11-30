@@ -132,7 +132,7 @@ try {
         import {cpSync,writeFileSync} from 'node:fs';import {resolve} from 'node:path';
         const output=resolve('assembled');
         assembleProduct({from:process.cwd(),output,roots:${JSON.stringify(['@ankdesh/dsh','@ankdesh/ankdesh-product-tools',...profile.bundles])},releaseManifest:resolve('release-manifest.json'),releaseManifestSha256:${JSON.stringify(releaseManifestSha256)}});
-        cpSync(${JSON.stringify(join(product,'deployment'))},resolve(output,'deployment'),{recursive:true});
+        for (const file of ${JSON.stringify(JSON.parse(readFileSync(join(product,'harness.product.json'),'utf8')).releaseFiles)}) cpSync(${JSON.stringify(product)}+'/'+file,resolve(output,file),{recursive:true});
         writeFileSync(resolve(output,'harness.product.json'),JSON.stringify({defaultProfile:${JSON.stringify(name)},profiles:{[${JSON.stringify(name)}]:${JSON.stringify(profile)}}}));
       `;
       writeFileSync(join(directory,'assembly.mjs'),assembly);
