@@ -102,6 +102,18 @@ for (const name of framework.roots) {
   if (!sourceNames.has(name)) throw new Error(`Unknown framework package: ${name}`);
   add(name, 'framework recipe');
 }
+// Product-owned bundle manifests can require DSH packages that are not part of
+// the default framework recipe. Include their complete dependency graphs in the
+// candidate inventory before resolving the product profile roots.
+const recipe = json(join(product, 'harness.product.json'));
+for (const [profileName, profile] of Object.entries(recipe.profiles)) {
+  for (const local of profile.localBundles) {
+    const manifest = json(join(product, local, 'package.json'));
+    for (const name of Object.keys(manifest.dependencies || {})) {
+      if (sourceNames.has(name)) add(name, `${profileName}: ${manifest.name} dependency`);
+    }
+  }
+}
 const samProduct=values['sam-flows']&&resolve(values['sam-flows']);
 const samRecipe=samProduct&&json(join(samProduct,'harness.product.json'));
 if(samRecipe){
@@ -115,7 +127,6 @@ if(samRecipe){
   add('@ankdesh/dsh-sdk-app','sam-flows packaged smoke');
 }
 const selectedVersions = new Map([...selected.keys()].map(name => [releaseName(name), versions.get(name)]));
-const recipe = json(join(product, 'harness.product.json'));
 const profileRoots = {}, profileDependencies = {};
 for (const [name, profile] of Object.entries(recipe.profiles)) {
   const manifests = profile.localBundles.map(local => json(join(product, local, 'package.json')));
