@@ -1,5 +1,5 @@
 /** Run the consumer acceptance profiles against the verified candidate installation. */
-import {cpSync,existsSync,lstatSync,mkdirSync,openSync,closeSync,readFileSync,realpathSync,symlinkSync,writeFileSync} from 'node:fs';
+import {cpSync,existsSync,globSync,lstatSync,mkdirSync,openSync,closeSync,readFileSync,realpathSync,symlinkSync,writeFileSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {spawn,execFileSync} from 'node:child_process';
 import {parseArgs} from 'node:util';
@@ -30,7 +30,9 @@ if(values.from&&existsSync(join(application,'scripts/harness-archives.mjs'))){
  }
  await stageSpecCandidate(application,resolve(values.from),candidate,read(join(built,'package-lock.json')),evidence.releaseManifestSha256);
  execFileSync('npm',['ci','--ignore-scripts','--no-audit','--no-fund'],{cwd:application,stdio:'inherit'});
- cpSync(join(built,'lib'),join(application,'lib'),{recursive:true});
+ for(const path of ['lib',...globSync('bundles/*/lib',{cwd:built})]){
+  cpSync(join(built,path),join(application,path),{recursive:true});
+ }
 }else{
  const target=realpathSync(join(built,'node_modules')),modules=join(application,'node_modules');
  if(existsSync(modules)||(()=>{try{return lstatSync(modules).isSymbolicLink();}catch(error){if(error.code==='ENOENT')return false;throw error;}})()){

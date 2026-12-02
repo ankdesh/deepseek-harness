@@ -165,7 +165,10 @@ jobs:
         run: node scripts/package-release/verify.mjs --from TEMP_release --product TEMP_consumer/ai-assistant --out TEMP_development --development
       - name: Verify clean spec2gds profile installs
         if: steps.checks.outputs.spec2gds != 'unaffected'
-        run: node scripts/package-release/verify.mjs --from TEMP_release --product TEMP_development/development --out "$RUNNER_TEMP/TEMP_verification"
+        run: >-
+          node scripts/package-release/verify.mjs --from TEMP_release
+          --product TEMP_consumer/ai-assistant --built-product TEMP_development/development
+          --out "$RUNNER_TEMP/TEMP_verification"
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'

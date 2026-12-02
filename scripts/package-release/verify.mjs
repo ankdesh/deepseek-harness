@@ -9,7 +9,7 @@ import {archiveRegistry} from './registry.mjs';
 import {candidateManifest} from './consumer-manifest.mjs';
 import {stageSpecCandidate} from './spec2gds-candidate.mjs';
 const {values}=parseArgs({options:{from:{type:'string'},product:{type:'string'},'built-product':{type:'string'},out:{type:'string'},development:{type:'boolean',default:false},'offline-registry':{type:'string'}}});
-if(!values.from||!values.product||!values.out)throw new Error('Usage: verify.mjs --from RELEASE_DIRECTORY --product PRODUCT --out NEW_DIRECTORY [--development]');
+if(!values.from||!values.product||!values.out)throw new Error('Usage: verify.mjs --from RELEASE_DIRECTORY --product PRODUCT --out NEW_DIRECTORY [--development | --built-product BUILT_PRODUCT]');
 const source=resolve(values.from),product=resolve(values.product),builtProduct=resolve(values['built-product']||values.product),output=resolve(values.out);
 if(existsSync(output))throw new Error(`Output already exists: ${output}`);mkdirSync(output,{recursive:true});
 const releaseBytes=readFileSync(join(source,'release-manifest.json'));
@@ -72,7 +72,7 @@ try {
   } else {
     const recipe=JSON.parse(readFileSync(join(product,'harness.product.json'),'utf8'));
     mkdirSync(join(output,'development'));
-    for(const filename of ['package.json','package-lock.json'])cpSync(join(product,filename),join(output,'development',filename));
+    for(const filename of ['package.json','package-lock.json'])cpSync(join(builtProduct,filename),join(output,'development',filename));
     for(const [name,profile]of Object.entries(recipe.profiles)) {
       const directory=join(output,name);mkdirSync(directory);
       const dependencies={...release.profiles[name].roots};
