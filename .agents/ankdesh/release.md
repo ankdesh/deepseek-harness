@@ -2,6 +2,8 @@
 
 The [fork constitution](constitution.md#package-releases) defines when to release. The public fork stores the package recipe and release scripts. The private release repository runs the workflow and stores the original archives and approvals.
 
+Start with the [package release tutorial](package-release-tutorial.md) for diagrams and definitions.
+
 ## Set up the private workflow
 
 Install [the workflow template](private-release-workflow.yml) as `.github/workflows/package-release.yml` on the private release repository's main branch. Set required reviewers on the `package-release` environment. Give the workflow permission to publish the scoped packages. For private consumer repositories, configure `RELEASE_CONSUMER_READ_TOKEN` with read access. Keep untrusted pull requests outside jobs that use package or model credentials.
