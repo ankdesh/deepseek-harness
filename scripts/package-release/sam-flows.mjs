@@ -29,6 +29,8 @@ assert(nodeMajor === 24 && nodeMinor >= 9, 'Use Node 24.9 or later in the Node 2
 const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: product, encoding: 'utf8' }).trim()
 assert.equal(execFileSync('git', ['status', '--porcelain'], { cwd: product, encoding: 'utf8' }).trim(), '')
 const published = mode === 'published'
+const promotion = published ? JSON.parse(readFileSync(join(releaseDirectory, 'promotion.json'))) : null
+const publicArchives = promotion?.distribution === 'release-assets'
 assert(!values.apply || published, 'Apply only an approved published release.')
 if (!published && !values.existing) assert.equal(commit, release.samFlows.commit)
 const publishedRegistry = 'https://npm.pkg.github.com'
@@ -60,13 +62,7 @@ if (!published) {
     write(join(path, 'package.json'), candidateManifest(read(join(path, 'package.json')), versions))
   }
   write('harness.lock.json', pin)
-  for (const pkg of release.packages) {
-    const archive = readFileSync(join(releaseDirectory, 'packages', pkg.file))
-    assert.equal(digest(archive), pkg.sha256, pkg.name)
-    assert.equal('sha512-' + createHash('sha512').update(archive).digest('base64'), pkg.integrity, pkg.name)
-  }
 } else {
-  const promotion = JSON.parse(readFileSync(join(releaseDirectory, 'promotion.json')))
   const evidence = readFileSync(join(releaseDirectory, 'sam-flows/approval.json'))
   assert.equal(promotion.releaseId, release.releaseId)
   assert.equal(promotion.releaseManifestSha256, checksum)
@@ -87,6 +83,12 @@ if (!published) {
   }
   adoptionFiles = Object.keys(receipt.verifiedFiles)
   assert.deepEqual(read('harness.lock.json'), pin)
+}
+if (!published || publicArchives) for (const pkg of release.packages) {
+  assert.match(pkg.file, /^[a-z0-9][a-z0-9._-]*\.tgz$/, pkg.name)
+  const archive = readFileSync(join(releaseDirectory, 'packages', pkg.file))
+  assert.equal(digest(archive), pkg.sha256, pkg.name)
+  assert.equal('sha512-' + createHash('sha512').update(archive).digest('base64'), pkg.integrity, pkg.name)
 }
 const registry = published ? null : await archiveRegistry(release, join(releaseDirectory, 'packages'))
 const env = { ...process.env, npm_config_cache: process.env.npm_config_cache ?? join(output, '.npm-cache'),
@@ -119,7 +121,7 @@ const run = async (name, command, args) => {
 }
 const node = (name, args) => run(name, process.execPath, args)
 try {
-  writeFileSync(join(install, '.npmrc'), `@ankdesh:registry=${registry?.url ?? publishedRegistry}\n`)
+  if (!publicArchives) writeFileSync(join(install, '.npmrc'), `@ankdesh:registry=${registry?.url ?? publishedRegistry}\n`)
   if (!published) await run('resolve', 'npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'])
   const lock = read('package-lock.json')
   const seen = new Set()
@@ -131,6 +133,13 @@ try {
     if (!published) {
       assert(value.resolved?.startsWith(registry.url + '/'), name)
       delete value.resolved
+    } else if (publicArchives) {
+      assert(!value.resolved, name)
+      const file = join('vendor/harness', archive.file)
+      mkdirSync(join(install, 'vendor/harness'), { recursive: true })
+      cpSync(join(releaseDirectory, 'packages', archive.file), join(install, file))
+      value.resolved = 'file:' + file
+      adoptionFiles.push(file)
     } else if (value.resolved) {
       assert.equal(new URL(value.resolved).origin, publishedRegistry, name)
     }
@@ -138,7 +147,7 @@ try {
   }
   assert(seen.has('@ankdesh/dsh-sdk-app'), 'Missing packaged SDK smoke dependency.')
   for (const name of Object.keys(dependencies).filter(name => name.startsWith('@ankdesh/'))) assert(seen.has(name), name)
-  if (!published) write('package-lock.json', lock)
+  if (!published || publicArchives) write('package-lock.json', lock)
   await run('install', 'npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'])
   await run('build', 'npm', ['run', 'build'])
   for (const profile of profiles) await node(profile + '-config', ['scripts/launch.mjs', profile, '--dump-config'])
@@ -175,7 +184,10 @@ try {
   if (values.apply) {
     assert.equal(execFileSync('git', ['rev-parse', 'HEAD'], { cwd: product, encoding: 'utf8' }).trim(), commit)
     assert.equal(execFileSync('git', ['status', '--porcelain'], { cwd: product, encoding: 'utf8' }).trim(), '')
-    for (const file of adoptionFiles) cpSync(join(install, file), join(product, file))
+    for (const file of new Set(adoptionFiles)) {
+      mkdirSync(dirname(join(product, file)), { recursive: true })
+      cpSync(join(install, file), join(product, file))
+    }
   }
   record.status = 'passed'
 } finally {

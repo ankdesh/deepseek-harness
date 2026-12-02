@@ -178,7 +178,7 @@ async function packNode([name,node]) {
     manifest[section]=Object.fromEntries(Object.entries(manifest[section]).map(([key,value])=>[rescope(key),typeof value==='string'&&index.has(key)?versions.get(key):value]));
   }
   delete manifest.private;delete manifest.devDependencies;delete manifest.scripts;
-  manifest.repository={type:'git',url:'git+https://github.com/ankdesh/ankdesh-dsh-release.git'};
+  manifest.repository={type:'git',url:'git+https://github.com/ankdesh/deepseek-harness.git'};
   manifest.publishConfig={registry:'https://npm.pkg.github.com'};
   if(manifest.exports)for(const key of Object.keys(manifest.exports))if(key.startsWith('./src'))delete manifest.exports[key];
   // All text entry points, declarations, config metadata, and dynamic native names use one scope.

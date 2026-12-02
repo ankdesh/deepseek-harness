@@ -51,25 +51,22 @@ app-specific failure can defer that app's adoption. [Release runbook](release.md
 
 ## 3. Find the files after publication
 
-A **registry** is a service that stores packages by name and version. GitHub
-Packages is the registry for these DSH packages. The **private GitHub release**
-is a separate release record with downloadable files and approval evidence.
+The **GitHub release** is a public record on the DSH fork. It holds the
+downloadable package archives and records for checking and installing them.
 
 ```mermaid
 flowchart TD
-    A["Same tested package archives"] --> B["GitHub Packages"]
-    A --> C["Private GitHub release"]
-    B --> D["One archive per package version"]
-    C --> E["One download named package-archives.tgz"]
-    C --> F["Manifest and promotion receipt"]
-    E --> G["Unpack to recover the original individual archives"]
+    A["Tested package archives"] --> B["Public GitHub release"]
+    B --> C["One download named package-archives.tgz"]
+    B --> D["Manifest, checksums, and approval record"]
+    C --> E["Unpack to recover the original individual archives"]
 ```
 
-The outer archive collects the individual files for a single download. Unpacking
-it gives you the same files that the workflow tested. The **promotion receipt**
-ties the published set to its verification results and records each app's
-approval status. Later verification can use the original archives from the
-private release. [Release runbook](release.md#approve-a-release-later)
+The outer archive collects the individual files for a single download.
+Unpacking it gives you the same files that the workflow tested. The
+**promotion receipt** ties the published set to its verification results
+and records each app's approval status. Later verification can use the
+original archives from the public release. [Release runbook](release.md#approve-a-release-later)
 
 ## 4. Adopt the release in Spec2GDS
 
@@ -92,8 +89,8 @@ flowchart LR
 A **profile** is a named configuration. The Web profile includes the browser
 interface. The headless profile runs without it. Each profile installs what its
 lockfile specifies. A **clean install** starts in a fresh directory and checks
-that the pinned files are sufficient. sam-flows installs from GitHub Packages
-and can keep its current version until it approves the new one.
+that the pinned files are sufficient. sam-flows can install from the same public archives or keep its current
+version until it approves the new one.
 [Adoption steps](release.md#adopt-a-published-release)
 
 ## 5. Follow a small fix

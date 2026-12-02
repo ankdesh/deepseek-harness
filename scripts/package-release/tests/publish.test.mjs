@@ -22,6 +22,15 @@ function fixture(t){
  return{root,evidence,save,run};
 }
 test('complete evidence validates the archive without a registry token or write',t=>{const f=fixture(t),result=f.run();assert.equal(result.status,0,result.stderr);assert.match(result.stdout,/publication is disabled/);});
+test('public archive receipts require no registry token and leave raw reports out',t=>{
+ const f=fixture(t),result=f.run(['--archive-only'],{NODE_AUTH_TOKEN:''});
+ assert.equal(result.status,0,result.stderr);
+ const receipt=JSON.parse(readFileSync(join(f.root,'promotion.json'),'utf8'));
+ assert.equal(receipt.distribution,'release-assets');
+ assert.equal(receipt.testReports['application-regression'],f.evidence.records.at(-1).reportSha256);
+ assert.throws(()=>readFileSync(join(f.root,'consumer-verification/application-regression/summary.json')),{code:'ENOENT'});
+ assert.deepEqual(JSON.parse(readFileSync(join(f.root,'consumer-verification/verification.json'),'utf8')),f.evidence);
+});
 test('a changed archive cannot pass publication validation',t=>{const f=fixture(t);writeFileSync(join(f.root,'packages/pkg.tgz'),'different');const result=f.run();assert.notEqual(result.status,0);assert.match(result.stderr,/Archive checksum differs/);});
 test('missing consumer acceptance prevents publication',t=>{const f=fixture(t);f.evidence.records=f.evidence.records.filter(r=>r.name!=='application-regression');f.save();const result=f.run();assert.notEqual(result.status,0);assert.match(result.stderr,/Missing consumer acceptance evidence/);});
 test('a missing assembled-release check prevents publication',t=>{const f=fixture(t);f.evidence.records=f.evidence.records.filter(r=>r.name!=='test-assembled-config');f.save();const result=f.run();assert.notEqual(result.status,0);assert.match(result.stderr,/Missing verification: test-assembled-config/);});

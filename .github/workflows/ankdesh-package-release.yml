@@ -1,4 +1,4 @@
-name: Private product packages
+name: Publish ankdesh DSH packages
 on:
   workflow_dispatch:
     inputs:
@@ -48,15 +48,13 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: private-package-release
+  group: ankdesh-package-release
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.repository == 'ankdesh/ankdesh-dsh-release' && github.ref == 'refs/heads/main' && github.actor == 'ankdesh'
+    if: github.repository == 'ankdesh/deepseek-harness' && github.ref == 'refs/heads/ankdesh-dsh' && github.actor == 'ankdesh'
     runs-on: ubuntu-24.04
-    outputs:
-      spec2gds: ${{ steps.checks.outputs.spec2gds }}
-      sam_flows: ${{ steps.checks.outputs.sam_flows }}
+    environment: ${{ inputs.publish && 'package-release' || 'package-release-rehearsal' }}
     defaults:
       run:
         working-directory: source
@@ -229,191 +227,51 @@ jobs:
           node scripts/package-release/sam-flows.mjs --from TEMP_release --product TEMP_sam_flows --out TEMP_verification/sam-flows --mode "$CHECK_MODE" "${args[@]}" || status=$?
           if [[ "$CHECK_MODE" == full || ! -s TEMP_verification/sam-flows/approval.json ]]; then exit "$status"; fi
       - name: Verify publication evidence
-        run: node scripts/package-release/publish.mjs --from TEMP_release --verification TEMP_verification --dry-run
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: failed-verification
-          path: |
-            source/TEMP_verification/release-policy.json
-            source/TEMP_verification/verification.json
-            source/TEMP_verification/*.log
-            source/TEMP_verification/application-*/summary.json
-            source/TEMP_verification/sam-flows/approval.json
-            source/TEMP_verification/sam-flows/logs
-            source/TEMP_development/*.log
-            ${{ runner.temp }}/TEMP_verification/*.log
-          if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
-        with:
-          name: tested-packages
-          path: |
-            source/TEMP_release/packages
-            source/TEMP_release/release-manifest.json
-            source/TEMP_release/release-manifest.sha256
-            source/TEMP_verification/release-policy.json
-            source/TEMP_verification/sam-flows/approval.json
-            source/TEMP_verification/sam-flows/verified
-            source/TEMP_verification/sam-flows/logs
-            source/TEMP_verification/verification.json
-            source/TEMP_verification/*.log
-            source/TEMP_verification/spec2gds-*/package.json
-            source/TEMP_verification/spec2gds-*/package-lock.json
-            source/TEMP_verification/spec2gds-*/installed-packages.json
-            source/TEMP_verification/spec2gds-*/measurements.json
-            source/TEMP_verification/development
-            source/TEMP_verification/application-*
-          include-hidden-files: true
-          if-no-files-found: error
-  publish:
-    needs: verify
-    outputs:
-      release_id: ${{ steps.promote.outputs.release_id }}
-    if: inputs.publish && inputs.sync_branch == ''
-    runs-on: ubuntu-24.04
-    environment: package-release
-    permissions:
-      contents: write
-      packages: write
-    steps:
+        run: node scripts/package-release/publish.mjs --from TEMP_release --verification TEMP_verification --archive-only --dry-run
+      - name: Prepare public release records
+        if: inputs.publish
+        run: node scripts/package-release/publish.mjs --from TEMP_release --verification TEMP_verification --archive-only
       - uses: actions/checkout@v6
-        with:
-          repository: ankdesh/deepseek-harness
-          ref: ${{ inputs.source_ref }}
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-          registry-url: https://npm.pkg.github.com
-          scope: '@ankdesh'
-      - uses: actions/download-artifact@v4
-        with:
-          name: tested-packages
-          path: TEMP_tested
-      - name: Check artifact commits
-        env:
-          SOURCE_REF: ${{ inputs.source_ref }}
-          CONSUMER_REF: ${{ inputs.consumer_ref }}
-          SAM_FLOWS_REF: ${{ inputs.sam_flows_ref }}
-          SCOPE: ${{ inputs.release_scope }}
-          OTHER: ${{ inputs.other_check }}
-        run: |
-          node --input-type=module -e '
-            import { readFileSync } from "node:fs";
-            const policy = JSON.parse(readFileSync("TEMP_tested/TEMP_verification/release-policy.json"));
-            if (policy.existing || policy.scope !== process.env.SCOPE || policy.other !== process.env.OTHER) {
-              throw new Error("Release policy differs from dispatch inputs");
-            }
-            const manifest = JSON.parse(readFileSync("TEMP_tested/TEMP_release/release-manifest.json"));
-            if (manifest.sourceCommit !== process.env.SOURCE_REF || manifest.consumerCommit !== process.env.CONSUMER_REF || manifest.samFlows?.commit !== process.env.SAM_FLOWS_REF) {
-              throw new Error("Release manifest commits differ from dispatch inputs");
-            }
-          '
-      - name: Publish tested bytes
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node scripts/package-release/publish.mjs --from TEMP_tested/TEMP_release --verification TEMP_tested/TEMP_verification
-      - name: Promote the complete release
-        id: promote
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          release_id=$(node -p 'JSON.parse(require("fs").readFileSync("TEMP_tested/TEMP_release/promotion.json")).releaseId')
-          echo "release_id=$release_id" >> "$GITHUB_OUTPUT"
-          cd TEMP_tested/TEMP_release
-          tar --sort=name --mtime=@0 --owner=0 --group=0 -czf consumer-verification.tgz consumer-verification
-          tar --sort=name --mtime=@0 --owner=0 --group=0 -czf package-archives.tgz packages
-          tag="harness-v$release_id"
-          assets=(release-manifest.json release-manifest.sha256 promotion.json consumer-verification.tgz package-archives.tgz)
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/released"
-            for asset in "${assets[@]}"; do cmp "$asset" "$RUNNER_TEMP/released/$asset"; done
-          else
-            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Harness $release_id" --notes "Verified dsh packages. See promotion.json for each application's approval." "${assets[@]}"
-          fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: publication-receipt
-          path: |
-            TEMP_tested/TEMP_release/promotion.json
-            TEMP_tested/TEMP_release/consumer-verification
-          if-no-files-found: error
-  reinstall:
-    needs: [verify, publish]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      packages: read
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          repository: ankdesh/deepseek-harness
-          ref: ${{ inputs.source_ref }}
-          path: source
-          persist-credentials: false
-      - uses: actions/checkout@v6
-        if: needs.verify.outputs.spec2gds == 'full'
+        if: inputs.publish && steps.checks.outputs.spec2gds == 'full'
         with:
           repository: ankdesh/spec2gds
           ref: ${{ inputs.consumer_ref }}
-          path: spec2gds
+          path: TEMP_spec_reinstall
           token: ${{ secrets.RELEASE_CONSUMER_READ_TOKEN || github.token }}
           persist-credentials: false
-      - uses: actions/checkout@v6
-        if: needs.verify.outputs.sam_flows == 'full'
-        with:
-          repository: ankdesh/sam-flows
-          ref: ${{ inputs.sam_flows_ref }}
-          path: sam-flows
-          token: ${{ secrets.RELEASE_CONSUMER_READ_TOKEN || github.token }}
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-          registry-url: https://npm.pkg.github.com
-          scope: '@ankdesh'
-      - uses: actions/download-artifact@v4
-        with:
-          name: tested-packages
-          path: tested
-      - uses: actions/download-artifact@v4
-        with:
-          name: publication-receipt
-          path: receipt
-      - name: Check the publication receipt
+      - name: Reinstall Spec2GDS from the approved archives
+        if: inputs.publish && steps.checks.outputs.spec2gds == 'full'
+        run: |
+          release="$PWD/TEMP_release"
+          app="$GITHUB_WORKSPACE/TEMP_spec_reinstall/ai-assistant"
+          for archive in "$release"/packages/*.tgz; do ln "$archive" "$release/"; done
+          node "$app/scripts/adopt-harness-release.mjs" "$release" "$release/consumer-verification"
+          npm --prefix "$app" run install:packages
+          npm --prefix "$app" run install:profile -- spec2gds-web "$RUNNER_TEMP/spec2gds-web"
+          npm --prefix "$app" run install:profile -- spec2gds-headless "$RUNNER_TEMP/spec2gds-headless"
+      - name: Reinstall sam-flows from the approved archives
+        if: inputs.publish && steps.checks.outputs.sam_flows == 'full'
+        run: |
+          cp -a TEMP_release/consumer-verification/sam-flows TEMP_release/
+          node scripts/package-release/sam-flows.mjs --from TEMP_release --product TEMP_sam_flows --out "$RUNNER_TEMP/sam-reinstall" --mode published
+      - name: Publish and verify the public release
+        if: inputs.publish
         env:
-          RELEASE_ID: ${{ needs.publish.outputs.release_id }}
+          GH_TOKEN: ${{ secrets.RELEASE_PUBLISH_TOKEN }}
+          SOURCE_REF: ${{ inputs.source_ref }}
         run: |
-          node --input-type=module <<'JS'
-          import assert from 'node:assert/strict';
-          import { createHash } from 'node:crypto';
-          import { readFileSync } from 'node:fs';
-          const receipt = JSON.parse(readFileSync('receipt/promotion.json'));
-          assert.equal(receipt.releaseId, process.env.RELEASE_ID);
-          const manifest = readFileSync('tested/TEMP_release/release-manifest.json');
-          assert.equal(createHash('sha256').update(manifest).digest('hex'), receipt.releaseManifestSha256);
-          JS
-      - name: Reinstall spec2gds from its approved archives
-        if: needs.verify.outputs.spec2gds == 'full'
-        run: |
-          release="$PWD/tested/TEMP_release"
-          cp receipt/promotion.json "$release/"
-          cp "$release"/packages/*.tgz "$release/"
-          node spec2gds/ai-assistant/scripts/adopt-harness-release.mjs "$release" receipt/consumer-verification
-          npm --prefix spec2gds/ai-assistant run install:packages
-          npm --prefix spec2gds/ai-assistant run install:profile -- spec2gds-web "$RUNNER_TEMP/spec2gds-web"
-          npm --prefix spec2gds/ai-assistant run install:profile -- spec2gds-headless "$RUNNER_TEMP/spec2gds-headless"
-      - name: Reinstall sam-flows from GitHub Packages
-        if: needs.verify.outputs.sam_flows == 'full'
-        env:
-          NODE_AUTH_TOKEN: ${{ github.token }}
-        run: |
-          cp receipt/promotion.json tested/TEMP_release/
-          cp -a receipt/consumer-verification/sam-flows tested/TEMP_release/
-          node source/scripts/package-release/sam-flows.mjs --from tested/TEMP_release --product sam-flows --out "$RUNNER_TEMP/sam-reinstall" --mode published
-      - name: Record successful locked reinstalls
-        env:
-          RELEASE_ID: ${{ needs.publish.outputs.release_id }}
-          RELEASE_SCOPE: ${{ inputs.release_scope }}
-        run: |
-          echo "Verified locked installs for $RELEASE_ID ($RELEASE_SCOPE)." >> "$GITHUB_STEP_SUMMARY"
+          test -n "$GH_TOKEN"
+          cd TEMP_release
+          release_id=$(node -p 'require("./promotion.json").releaseId')
+          [[ "$release_id" =~ ^[0-9]+\.[0-9]+\.[0-9]+-ankdesh\.[0-9]+$ ]]
+          tar --sort=name --mtime=@0 --owner=0 --group=0 -czf package-archives.tgz packages
+          tar --sort=name --mtime=@0 --owner=0 --group=0 -czf consumer-verification.tgz consumer-verification
+          tag="harness-v$release_id"
+          assets=(release-manifest.json release-manifest.sha256 promotion.json consumer-verification.tgz package-archives.tgz)
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_REF" --title "Harness $release_id" --notes "Verified DSH packages and consumer install records." "${assets[@]}"
+          fi
+          for asset in "${assets[@]}"; do
+            curl --fail --silent --show-error --location --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$asset" -o "$RUNNER_TEMP/$asset"
+            cmp "$asset" "$RUNNER_TEMP/$asset"
+          done
