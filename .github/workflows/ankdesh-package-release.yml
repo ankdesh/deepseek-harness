@@ -175,7 +175,8 @@ jobs:
         working-directory: source/TEMP_consumer
         run: |
           python -m pip install uv
-          uv sync --frozen
+          uv sync --frozen --all-packages
+          test -x .venv/bin/spec2gds-catalog-service
           npm --prefix circuit-designer ci --no-audit --no-fund
           sudo apt-get update
           sudo apt-get install -y verilator
