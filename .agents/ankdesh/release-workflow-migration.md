@@ -41,8 +41,8 @@ Leave the version in place if you cannot confirm who uses it.
 1. Pin the exact DSH, Spec2GDS, and sam-flows commits. Select an unused package
    suffix. Run the joint rehearsal and keep the local tested archives and verification.
 2. Run full acceptance in both apps for the cutover. Spec2GDS must pass both
-   profile checks and its full regression checks. sam-flows must pass its
-   full profile and workflow checks, including a live Bedrock result.
+   profile checks and its deterministic release regression checks. sam-flows must pass its
+   full deterministic profile and workflow checks.
 3. Review the results. Stage the reviewed assets in a GitHub draft. Start the
    publisher with the reviewed checksum so it can publish the same files. Retrieve the release from its
    public release page and verify its manifest and archive checksums.

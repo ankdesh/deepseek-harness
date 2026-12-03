@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 export const samStages = ['install', 'build', 'workflow-author-config', 'workflow-runner-config', 'workflow-runner-ai-config']
-const samFull = [...samStages, 'unit', 'scripted', 'web', 'sample', 'bedrock-command', 'bedrock']
+const samFull = [...samStages, 'unit', 'scripted', 'web', 'sample']
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 
 export function requiredChecks(policy) {

@@ -184,9 +184,6 @@ jobs:
       - name: Run spec2gds acceptance
         if: steps.checks.outputs.spec2gds != 'unaffected'
         env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          OPENAI_BASE_URL: ${{ vars.OPENAI_BASE_URL || 'https://api.openai.com/v1' }}
-          OPENAI_MODEL: ${{ vars.OPENAI_MODEL || 'gpt-4o-mini' }}
           SPEC_CHECK: ${{ steps.checks.outputs.spec2gds }}
         run: |
           args=()
@@ -208,11 +205,6 @@ jobs:
         if: steps.checks.outputs.sam_flows != 'unaffected'
         env:
           CHECK_MODE: ${{ steps.checks.outputs.sam_flows }}
-          AWS_REGION: ${{ vars.RELEASE_BEDROCK_REGION || 'us-east-1' }}
-          WORKFLOW_MODEL_NAME: ${{ vars.RELEASE_BEDROCK_MODEL || 'us.anthropic.claude-sonnet-4-6' }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.RELEASE_BEDROCK_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.RELEASE_BEDROCK_SECRET_ACCESS_KEY }}
-          AWS_SESSION_TOKEN: ${{ secrets.RELEASE_BEDROCK_SESSION_TOKEN }}
         run: |
           args=()
           if [[ "$CHECK_MODE" == full ]]; then

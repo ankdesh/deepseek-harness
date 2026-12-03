@@ -22,11 +22,9 @@ The rehearsal token has read access. Give `package-release-rehearsal` the
 model credentials needed for hosted checks. If a consumer repository
 is private, give the rehearsal `RELEASE_CONSUMER_READ_TOKEN` with read access.
 
-Set `OPENAI_API_KEY` for Spec2GDS. Set `RELEASE_BEDROCK_ACCESS_KEY_ID` and
-`RELEASE_BEDROCK_SECRET_ACCESS_KEY` for sam-flows. Set
-`RELEASE_BEDROCK_SESSION_TOKEN` if the credentials require it. The Bedrock
-defaults are `us-east-1` and the Claude Sonnet 4.6 US inference profile.
-Set `RELEASE_BEDROCK_REGION` and `RELEASE_BEDROCK_MODEL` to use other values.
+Release approval uses deterministic tests in both apps. Run the Spec2GDS live
+profiles separately when needed. To run the optional sam-flows Bedrock
+check, pass `--live` to the full verifier and configure the Bedrock credentials.
 
 ## Run a release
 
@@ -36,7 +34,7 @@ Set `RELEASE_BEDROCK_REGION` and `RELEASE_BEDROCK_MODEL` to use other values.
    tested archives and verification directory. The hosted rehearsal also
    runs the checks, but its runner keeps no release bundle for later use.
 2. Prepare the public files with the commands below. The first command checks
-   the complete evidence, including live results, against the candidate and
+   the complete deterministic evidence, against the candidate and
    writes the promotion receipt and verified install files.
 3. Check clean installs for both approved apps using those files. For
    Spec2GDS, run the adoption command with the staged receipt in a disposable

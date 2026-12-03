@@ -85,7 +85,7 @@ def verify(root, release_id, source, spec, sam, expected_hash):
             require(status in ("checked", "unaffected", "deferred"), f"Invalid approval for {app}")
         if status != "unaffected":
             require(approval["commit"] == commit, f"Approval commit differs for {app}")
-    stages = ("application-fast", "application-integration", "application-regression")
+    stages = ("application-fast", "application-integration", "application-release")
     if approvals["spec2gds"]["status"] != "unaffected":
         files["verification.json"] = receipt["verificationSha256"]
         require(approvals["spec2gds"]["evidenceSha256"] == receipt["verificationSha256"],
@@ -129,8 +129,7 @@ def verify(root, release_id, source, spec, sam, expected_hash):
                 and approval["releaseManifestSha256"] == checksum
                 and approval["status"] == "passed" and approval["mode"] == "full"
                 and {"install", "build", "workflow-author-config", "workflow-runner-config",
-                     "workflow-runner-ai-config", "unit", "scripted", "web", "sample",
-                     "bedrock-command", "bedrock"}.issubset(approval["records"]),
+                     "workflow-runner-ai-config", "unit", "scripted", "web", "sample"}.issubset(approval["records"]),
                 "sam-flows full verification is incomplete")
         locks = approval["verifiedFiles"]
         require({"package.json", "package-lock.json", "harness.lock.json"} <= locks.keys(),

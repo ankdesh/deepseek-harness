@@ -37,7 +37,7 @@ if(shared){
 }
 let evidenceBytes,evidence;
 const specCommit=policy?.existing&&policy.scope==='spec2gds'?policy.consumerCommit:manifest.consumerCommit;
-const acceptance=['application-fast','application-integration','application-regression'];
+const acceptance=['application-fast','application-integration','application-release'];
 if(specMode!=='unaffected'){
  evidenceBytes=readFileSync(join(verificationDirectory,'verification.json'));
  evidence=JSON.parse(evidenceBytes);

@@ -10,7 +10,7 @@ import { candidateManifest } from './consumer-manifest.mjs'
 
 const { values } = parseArgs({ options: {
   from: { type: 'string' }, product: { type: 'string' }, out: { type: 'string' },
-  mode: { type: 'string' }, browser: { type: 'string' }, existing: { type: 'boolean' }, apply: { type: 'boolean' },
+  mode: { type: 'string' }, live: { type: 'boolean' }, browser: { type: 'string' }, existing: { type: 'boolean' }, apply: { type: 'boolean' },
 } })
 const { from, product, out, mode = 'full', browser } = values
 assert(from && product && out && ['full', 'short', 'published'].includes(mode), 'Supply --from, --product, --out and --mode full|short|published.')
@@ -160,15 +160,17 @@ try {
     const report = JSON.parse(await node('sample', ['scripts/launch.mjs', 'workflow-runner', 'run', fixture + '/resolved.yaml', '--inputs', fixture + '/normal.inputs.json']))
     assert.equal(report.status, 'succeeded')
     assert(report.executions?.some(step => step.outputs?.reportPath || step.outputs?.file || /Failed requests/i.test(step.outputs?.text ?? '')), 'Missing log report output.')
-    assert(env.AWS_REGION && bedrockModel, 'Configure the Bedrock region and model.')
-    env.WORKFLOW_MODEL_PROVIDER = 'amazon-bedrock'
-    env.WORKFLOW_MODEL_NAME = bedrockModel
-    const bedrockPatch = join(output, 'bedrock.patch.yml')
-    writeFileSync(bedrockPatch, '- id: llm-pi-ai\n  config:\n    providers:\n      amazon-bedrock: {}\n')
-    const model = JSON.parse(await node('bedrock-command', ['scripts/launch.mjs', 'workflow-runner-ai', '--patch', bedrockPatch, 'run', fixture + '/model-smoke.resolved.yaml']))
-    assert.equal(model.status, 'succeeded')
-    assert(model.executions?.some(step => typeof step.outputs?.text === 'string' && step.outputs.text.trim()), 'Missing Bedrock response text.')
-    record.records.push('bedrock')
+    if (values.live) {
+      assert(env.AWS_REGION && bedrockModel, 'Configure the Bedrock region and model.')
+      env.WORKFLOW_MODEL_PROVIDER = 'amazon-bedrock'
+      env.WORKFLOW_MODEL_NAME = bedrockModel
+      const bedrockPatch = join(output, 'bedrock.patch.yml')
+      writeFileSync(bedrockPatch, '- id: llm-pi-ai\n  config:\n    providers:\n      amazon-bedrock: {}\n')
+      const model = JSON.parse(await node('bedrock-command', ['scripts/launch.mjs', 'workflow-runner-ai', '--patch', bedrockPatch, 'run', fixture + '/model-smoke.resolved.yaml']))
+      assert.equal(model.status, 'succeeded')
+      assert(model.executions?.some(step => typeof step.outputs?.text === 'string' && step.outputs.text.trim()), 'Missing Bedrock response text.')
+      record.records.push('bedrock')
+    }
   }
   if (mode === 'short') await node('scripted', ['scripts/smoke-dsh.mjs'])
   if (!published) {

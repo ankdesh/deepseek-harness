@@ -36,7 +36,7 @@ function evidence(t, changes = {}) {
   const report = {
     status: 'passed', mode: 'full', releaseId: manifest.releaseId, releaseManifestSha256: checksum,
     commit: manifest.samFlows.commit, profiles: [profile], verifiedFiles,
-    records: [...samStages, 'unit', 'scripted', 'web', 'sample', 'bedrock-command', 'bedrock'],
+    records: [...samStages, 'unit', 'scripted', 'web', 'sample'],
     ...changes,
   }
   writeFileSync(join(root, 'approval.json'), JSON.stringify(report))
@@ -56,12 +56,12 @@ test('a later release checks the other application unless it is unaffected', () 
     { spec2gds: 'unaffected', 'sam-flows': 'full' })
 })
 
-test('full sam-flows approval requires the Bedrock result and the original candidate checksum', t => {
+test('full sam-flows approval requires the sample result and the original candidate checksum', t => {
   const policy = { other: 'check' }
   assert.equal(validateSamApproval(evidence(t), manifest, checksum, 'full', policy).status, 'approved')
   assert.throws(() => validateSamApproval(evidence(t), manifest, 'other-candidate', 'full', policy))
-  const withoutBedrock = evidence(t, { records: [...samStages, 'unit', 'scripted', 'web', 'sample', 'bedrock-command'] })
-  assert.throws(() => validateSamApproval(withoutBedrock, manifest, checksum, 'full', policy), /Missing sam-flows verification: bedrock/)
+  const withoutSample = evidence(t, { records: [...samStages, 'unit', 'scripted', 'web'] })
+  assert.throws(() => validateSamApproval(withoutSample, manifest, checksum, 'full', policy), /Missing sam-flows verification: sample/)
 })
 
 test('deferral requires a completed shared install and a classified application-specific smoke failure', t => {

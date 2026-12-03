@@ -51,7 +51,7 @@ const env={...process.env,TMPDIR:output,npm_config_cache:join(output,'TEMP_npm_c
 }
 if(!values.short){
 let failed=false;
-for(const profile of ['fast','integration','regression']){
+for(const profile of ['fast','integration','release']){
  const destination=join(output,profile),args=['scripts/test-all.sh',profile,...(profile==='integration'?['--scope','assistant,shared']:[]),'--output',destination];
  const fd=openSync(join(output,profile+'.log'),'w');
  let code;

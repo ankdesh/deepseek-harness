@@ -12,8 +12,8 @@ function fixture(t){
  mkdirSync(join(root,'test'));writeFileSync(join(root,'test/package.json'),JSON.stringify({dependencies:roots}));writeFileSync(join(root,'test/package-lock.json'),JSON.stringify({packages:{'':{dependencies:roots}}}));
  mkdirSync(join(root,'development'));for(const filename of ['package.json','package-lock.json'])writeFileSync(join(root,'development',filename),readFileSync(join(root,'test',filename)));
  const report=JSON.stringify({status:'passed',incomplete:false});
- for(const stage of ['fast','integration','regression']){mkdirSync(join(root,'application-'+stage));writeFileSync(join(root,'application-'+stage,'summary.json'),report);}
- const records=[...['install','graph','config','help','lock','ci','locked-graph','locked-config','assembly','assembled-config'].map(stage=>({name:'test-'+stage,code:0})),...['fast','integration','regression'].map(stage=>({name:'application-'+stage,code:0,consumerCommit:'consumer',sourceDirty:false,reportSha256:digest(report)}))];
+ for(const stage of ['fast','integration','release']){mkdirSync(join(root,'application-'+stage));writeFileSync(join(root,'application-'+stage,'summary.json'),report);}
+ const records=[...['install','graph','config','help','lock','ci','locked-graph','locked-config','assembly','assembled-config'].map(stage=>({name:'test-'+stage,code:0})),...['fast','integration','release'].map(stage=>({name:'application-'+stage,code:0,consumerCommit:'consumer',sourceDirty:false,reportSha256:digest(report)}))];
  const productionLocks={test:Object.fromEntries(['package.json','package-lock.json'].map(filename=>[filename,digest(readFileSync(join(root,'test',filename)))]))};
  const developmentLock=Object.fromEntries(['package.json','package-lock.json'].map(filename=>[filename,digest(readFileSync(join(root,'development',filename)))]));
  const evidence={releaseId:'test',releaseManifestSha256:digest(readFileSync(join(root,'release-manifest.json'))),registryMode:'live-candidate',developmentLock,productionLocks,records};
@@ -27,12 +27,12 @@ test('public archive receipts require no registry token and leave raw reports ou
  assert.equal(result.status,0,result.stderr);
  const receipt=JSON.parse(readFileSync(join(f.root,'promotion.json'),'utf8'));
  assert.equal(receipt.distribution,'release-assets');
- assert.equal(receipt.testReports['application-regression'],f.evidence.records.at(-1).reportSha256);
- assert.throws(()=>readFileSync(join(f.root,'consumer-verification/application-regression/summary.json')),{code:'ENOENT'});
+ assert.equal(receipt.testReports['application-release'],f.evidence.records.at(-1).reportSha256);
+ assert.throws(()=>readFileSync(join(f.root,'consumer-verification/application-release/summary.json')),{code:'ENOENT'});
  assert.deepEqual(JSON.parse(readFileSync(join(f.root,'consumer-verification/verification.json'),'utf8')),f.evidence);
 });
 test('a changed archive cannot pass publication validation',t=>{const f=fixture(t);writeFileSync(join(f.root,'packages/pkg.tgz'),'different');const result=f.run();assert.notEqual(result.status,0);assert.match(result.stderr,/Archive checksum differs/);});
-test('missing consumer acceptance prevents publication',t=>{const f=fixture(t);f.evidence.records=f.evidence.records.filter(r=>r.name!=='application-regression');f.save();const result=f.run();assert.notEqual(result.status,0);assert.match(result.stderr,/Missing consumer acceptance evidence/);});
+test('missing consumer acceptance prevents publication',t=>{const f=fixture(t);f.evidence.records=f.evidence.records.filter(r=>r.name!=='application-release');f.save();const result=f.run();assert.notEqual(result.status,0);assert.match(result.stderr,/Missing consumer acceptance evidence/);});
 test('a missing assembled-release check prevents publication',t=>{const f=fixture(t);f.evidence.records=f.evidence.records.filter(r=>r.name!=='test-assembled-config');f.save();const result=f.run();assert.notEqual(result.status,0);assert.match(result.stderr,/Missing verification: test-assembled-config/);});
 test('a production lock cannot change after consumer verification',t=>{const f=fixture(t);writeFileSync(join(f.root,'test/package-lock.json'),readFileSync(join(f.root,'test/package-lock.json'),'utf8')+'\n');const result=f.run();assert.notEqual(result.status,0);assert.match(result.stderr,/no longer matches its tested checksum/);});
 test('publishing supplies an explicit prerelease tag and creates a receipt after registry verification',t=>{
@@ -59,7 +59,7 @@ test('publishing supplies an explicit prerelease tag and creates a receipt after
  const commands=readFileSync(join(f.root,'commands.jsonl'),'utf8').trim().split('\n').map(line=>JSON.parse(line));assert.deepEqual(commands.map(args=>args[0]),['view','publish','view','view','view','view']);
 });
 
-function sharedFixture(t,{scope='joint',other='check',failedHeadless=false,missingBedrock=false}={}){
+function sharedFixture(t,{scope='joint',other='check',failedHeadless=false,missingSample=false}={}){
  const f=fixture(t);
  const path=join(f.root,'release-manifest.json');
  const manifest=JSON.parse(readFileSync(path));
@@ -78,18 +78,18 @@ function sharedFixture(t,{scope='joint',other='check',failedHeadless=false,missi
  for(const [name,data] of Object.entries(files)){
   const content=JSON.stringify(data);writeFileSync(join(verified,name),content);verifiedFiles[name]=digest(content);
  }
- const records=['install','build','workflow-author-config','workflow-runner-config','workflow-runner-ai-config','unit','scripted','web','sample','bedrock-command'];
- if(!missingBedrock)records.push('bedrock');
+ const records=['install','build','workflow-author-config','workflow-runner-config','workflow-runner-ai-config','unit','scripted','web'];
+ if(!missingSample)records.push('sample');
  const sam={mode:'full',status:'passed',releaseId:manifest.releaseId,releaseManifestSha256:checksum,commit:manifest.samFlows.commit,profiles:['workflow-runner'],records,verifiedFiles};
  writeFileSync(join(f.root,'sam-flows/approval.json'),JSON.stringify(sam));
  return f;
 }
-test('joint publication requires live evidence tied to the same candidate',t=>{
+test('joint publication requires deterministic evidence tied to the same candidate',t=>{
  const joint=sharedFixture(t);
  assert.equal(joint.run().status,0);
- const missing=sharedFixture(t,{missingBedrock:true});
+ const missing=sharedFixture(t,{missingSample:true});
  const failed=missing.run();
- assert.notEqual(failed.status,0);assert.match(failed.stderr,/Missing sam-flows verification: bedrock/);
+ assert.notEqual(failed.status,0);assert.match(failed.stderr,/Missing sam-flows verification: sample/);
 });
 test('only a reviewed application-specific failure can defer spec2gds',t=>{
  const deferral=sharedFixture(t,{scope:'sam-flows',other:'defer',failedHeadless:true});
