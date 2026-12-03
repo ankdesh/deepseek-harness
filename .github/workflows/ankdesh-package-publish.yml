@@ -31,7 +31,6 @@ jobs:
   publish:
     if: github.repository == 'ankdesh/deepseek-harness' && github.ref == 'refs/heads/ankdesh-dsh' && github.actor == 'ankdesh'
     runs-on: ubuntu-24.04
-    environment: package-release
     permissions:
       contents: write
     steps:

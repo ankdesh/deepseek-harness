@@ -20,7 +20,7 @@ Leave the version in place if you cannot confirm who uses it.
 ## Set up the replacement
 
 1. Enable the [public workflow](release.md#set-up-the-public-workflow) on
-   the fork and configure protected publishing.
+   the fork.
 2. Use public GitHub release assets for credential-free downloads. Keep
    older registry access for installs that still use it.
 3. Review the package contents before public publication. Publish the manifest,
@@ -43,8 +43,8 @@ Leave the version in place if you cannot confirm who uses it.
 2. Run full acceptance in both apps for the cutover. Spec2GDS must pass both
    profile checks and its full regression checks. sam-flows must pass its
    full profile and workflow checks, including a live Bedrock result.
-3. Review the results. Stage the reviewed assets in a GitHub draft. Approve the
-   publisher so it can publish the same files. Retrieve the release from its
+3. Review the results. Stage the reviewed assets in a GitHub draft. Start the
+   publisher with the reviewed checksum so it can publish the same files. Retrieve the release from its
    public release page and verify its manifest and archive checksums.
 4. Verify clean installs for both apps. Rehearse a rollback using a copy of
    saved data. Record the exact versions and where to find the evidence.
@@ -53,7 +53,7 @@ Leave the version in place if you cannot confirm who uses it.
    that the replacement works on its own before removing obsolete workflow
    credentials. Preserve package access for both apps.
 
-The release maintainer needs to approve the first publish run. Preserve older
+The release maintainer needs to review the draft before starting the publisher. Preserve older
 private package versions for rollback until their consumers can reinstall from
 a supported release. A new public release does not require a visibility change
 for any existing package.

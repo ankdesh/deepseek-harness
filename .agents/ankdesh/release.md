@@ -15,8 +15,8 @@ Use the [rehearsal](../../.github/workflows/ankdesh-package-release.yml) and
 before it can accept a manual run. Set `ankdesh-dsh` as the fork's default
 branch. Keep `master` as the upstream-only reference.
 
-Configure `package-release` to allow `ankdesh-dsh` and require release
-approval. If you approve the release yourself, allow self-approval.
+The `ankdesh` account starts the publisher on `ankdesh-dsh` after reviewing
+the draft and checksum. Starting the workflow is the approval to publish.
 The publisher uses the run's `GITHUB_TOKEN` with `contents: write`.
 The rehearsal token has read access. Give `package-release-rehearsal` the
 model credentials needed for hosted checks. If a consumer repository
@@ -48,8 +48,8 @@ Set `RELEASE_BEDROCK_REGION` and `RELEASE_BEDROCK_MODEL` to use other values.
    `harness-v<release-id>`. Set its target to the exact tested DSH commit and
    upload the five files listed below. Run **Publish tested ankdesh DSH
    packages** with the release ID, three tested commit IDs, and the checksum
-   printed locally. Approve the protected job. It checks the draft and
-   publishes those files. It then downloads and compares each public asset.
+   printed locally. The job checks the draft and publishes those files
+   as soon as the checks pass. It then downloads and compares each public asset.
 5. Rehearse rollback on a copy of saved data. Keep the prior install or record
    how to recreate it. Check whether the earlier release can read the data.
    After the first joint release and rollback rehearsal, set
