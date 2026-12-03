@@ -9,19 +9,18 @@ for the first public release.
 
 ## Set up the public workflow
 
-Use [Publish ankdesh DSH packages](../../.github/workflows/ankdesh-package-release.yml)
-on `ankdesh-dsh`. GitHub must see the workflow on the fork's default branch
+Use the [rehearsal](../../.github/workflows/ankdesh-package-release.yml) and
+[publisher](../../.github/workflows/ankdesh-package-publish.yml) workflows on
+`ankdesh-dsh`. GitHub must see the workflow files on the default branch
 before it can accept a manual run. Set `ankdesh-dsh` as the fork's default
 branch. Keep `master` as the upstream-only reference.
 
-Configure the `package-release` environment to allow `ankdesh-dsh` and require
-release approval. Add `RELEASE_PUBLISH_TOKEN` to that environment with write
-access to the fork's release contents. The verification job keeps its default
-token read-only. The publish token is available only to the final publication
-step. Give `package-release-rehearsal` the model credentials it needs for a
-rehearsal. For private consumer checkouts, configure `RELEASE_CONSUMER_READ_TOKEN`
-with read access. If you approve the release yourself, keep self-approval
-available for the protected environment.
+Configure `package-release` to allow `ankdesh-dsh` and require release
+approval. If you approve the release yourself, allow self-approval.
+The publisher uses the run's `GITHUB_TOKEN` with `contents: write`.
+The rehearsal token has read access. Give `package-release-rehearsal` the
+model credentials needed for hosted checks. If a consumer repository
+is private, give the rehearsal `RELEASE_CONSUMER_READ_TOKEN` with read access.
 
 Set `OPENAI_API_KEY` for Spec2GDS. Set `RELEASE_BEDROCK_ACCESS_KEY_ID` and
 `RELEASE_BEDROCK_SECRET_ACCESS_KEY` for sam-flows. Set
@@ -31,29 +30,51 @@ Set `RELEASE_BEDROCK_REGION` and `RELEASE_BEDROCK_MODEL` to use other values.
 
 ## Run a release
 
-1. Choose an unused `ankdesh.N` suffix. Supply the full commit IDs for the
-   fork (`source_ref`), Spec2GDS (`consumer_ref`), and sam-flows
-   (`sam_flows_ref`). Use clean commits.
-2. Select `joint` and leave `publish` off for the first rehearsal. Both apps
-   must pass full acceptance against the same archives. sam-flows requires a
-   live Bedrock result. A `sync/*` branch can run verification with
-   publication disabled.
-3. Review the rehearsal. Run with `publish` enabled from the exact fork
-   commit and approve the protected run. It reruns the checks and verifies
-   clean installs from the approved archives before publishing those files.
-   The workflow then downloads the public assets without credentials and
-   compares them with its own files. If the bytes conflict with a published
-   release, use a fresh suffix and verify again.
-4. Rehearse switching back with a copy of representative saved data. Keep
-   the prior install or record how to recreate it. Check that the older
-   release can read the data. Record which data to restore if it cannot.
-   After a completed first joint release, set `JOINT_PILOT_RELEASE` to its ID.
-5. After the pilot, select the requesting app in `release_scope`. Leave
-   `other_check` on `check` for a shared change or when impact is unclear.
-   Select `unaffected` with a reason for a change that affects only the
-   requesting app. Select `defer` with a reason after reviewing a short-check
-   failure and confirming it belongs only to the other app. The requesting
-   app's full checks and the common checks must pass.
+1. Choose an unused `ankdesh.N` suffix and pin exact clean commits for DSH,
+   Spec2GDS, and sam-flows. For the first release, use `joint` and run both full
+   suites locally. Use the commands from the rehearsal workflow. Keep the
+   tested archives and verification directory. The hosted rehearsal also
+   runs the checks, but its runner keeps no release bundle for later use.
+2. Prepare the public files with the commands below. The first command checks
+   the complete evidence, including live results, against the candidate and
+   writes the promotion receipt and verified install files.
+3. Check clean installs for both approved apps using those files. For
+   Spec2GDS, run the adoption command with the staged receipt in a disposable
+   checkout, then run the archive install and both clean profile installs.
+   For sam-flows, run its archive install in a disposable checkout. Keep
+   evidence and logs locally. Review the five proposed public assets before
+   uploading them.
+4. Create a draft in the public DSH repository with tag
+   `harness-v<release-id>`. Set its target to the exact tested DSH commit and
+   upload the five files listed below. Run **Publish tested ankdesh DSH
+   packages** with the release ID, three tested commit IDs, and the checksum
+   printed locally. Approve the protected job. It checks the draft and
+   publishes those files. It then downloads and compares each public asset.
+5. Rehearse rollback on a copy of saved data. Keep the prior install or record
+   how to recreate it. Check whether the earlier release can read the data.
+   After the first joint release and rollback rehearsal, set
+   `JOINT_PILOT_RELEASE` to its ID.
+
+```sh
+node scripts/package-release/publish.mjs --from TEMP_release \
+  --verification TEMP_verification --archive-only
+tar -C TEMP_release -czf TEMP_release/package-archives.tgz packages
+tar -C TEMP_release -czf TEMP_release/consumer-verification.tgz consumer-verification
+python3 scripts/package-release/verify-draft-release.py --hash TEMP_release
+```
+
+The five public files are `release-manifest.json`, `release-manifest.sha256`,
+`promotion.json`, `package-archives.tgz`, and `consumer-verification.tgz`.
+Use the locally printed checksum as the approval input. A change to any
+asset requires a new checksum and approval. Package byte changes require
+a fresh candidate and tests.
+
+After the pilot, select the requesting app in `release_scope`. Leave
+`other_check` on `check` for shared changes or unclear impact. Select
+`unaffected` with a reason when the change affects only the requesting app.
+Select `defer` with a reason after confirming a short-check failure belongs
+only to the other app. The requesting app's full checks and common checks
+still apply.
 
 ## Adopt a published release
 

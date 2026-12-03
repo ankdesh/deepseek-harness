@@ -39,12 +39,12 @@ Leave the version in place if you cannot confirm who uses it.
 ## Rehearse and cut over
 
 1. Pin the exact DSH, Spec2GDS, and sam-flows commits. Select an unused package
-   suffix. Run the replacement workflow with publication disabled.
+   suffix. Run the joint rehearsal and keep the local tested archives and verification.
 2. Run full acceptance in both apps for the cutover. Spec2GDS must pass both
    profile checks and its full regression checks. sam-flows must pass its
    full profile and workflow checks, including a live Bedrock result.
-3. Review the results. Use the protected publish step to publish only the
-   archives verified in that release run. Retrieve the release from its
+3. Review the results. Stage the reviewed assets in a GitHub draft. Approve the
+   publisher so it can publish the same files. Retrieve the release from its
    public release page and verify its manifest and archive checksums.
 4. Verify clean installs for both apps. Rehearse a rollback using a copy of
    saved data. Record the exact versions and where to find the evidence.

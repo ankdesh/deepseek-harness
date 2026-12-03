@@ -1,0 +1,78 @@
+name: Publish tested ankdesh DSH packages
+on:
+  workflow_dispatch:
+    inputs:
+      release_id:
+        description: Candidate release ID, for example 0.2.3-ankdesh.22
+        required: true
+        type: string
+      source_ref:
+        description: Tested DSH commit
+        required: true
+        type: string
+      consumer_ref:
+        description: Tested Spec2GDS commit
+        required: true
+        type: string
+      sam_flows_ref:
+        description: Tested sam-flows commit
+        required: true
+        type: string
+      bundle_sha256:
+        description: Bundle checksum from the approved local test run
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: ankdesh-package-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'ankdesh/deepseek-harness' && github.ref == 'refs/heads/ankdesh-dsh' && github.actor == 'ankdesh'
+    runs-on: ubuntu-24.04
+    environment: package-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify approved assets and publish draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ inputs.release_id }}
+          SOURCE_REF: ${{ inputs.source_ref }}
+          SPEC_REF: ${{ inputs.consumer_ref }}
+          SAM_REF: ${{ inputs.sam_flows_ref }}
+          BUNDLE_SHA256: ${{ inputs.bundle_sha256 }}
+        run: |
+          [[ "$RELEASE_ID" =~ ^[0-9]+\.[0-9]+\.[0-9]+-ankdesh\.[0-9]+$ ]]
+          for commit in "$SOURCE_REF" "$SPEC_REF" "$SAM_REF"; do
+            [[ "$commit" =~ ^[a-f0-9]{40}$ ]] || exit 1
+          done
+          [[ "$BUNDLE_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          git merge-base --is-ancestor "$SOURCE_REF" HEAD
+          tag="harness-v$RELEASE_ID"
+          existing=$(git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}")
+          if [[ -n "$existing" ]]; then
+            [[ "$(tail -n 1 <<< "$existing" | cut -f1)" == "$SOURCE_REF" ]]
+          fi
+
+          assets=(release-manifest.json release-manifest.sha256 promotion.json package-archives.tgz consumer-verification.tgz)
+          draft=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,targetCommitish,assets)
+          jq -e --arg target "$SOURCE_REF" '.isDraft and .targetCommitish == $target' <<< "$draft" >/dev/null
+          diff <(printf '%s\n' "${assets[@]}" | sort) <(jq -r '.assets[].name' <<< "$draft" | sort)
+          directory="$RUNNER_TEMP/approved-assets"
+          mkdir "$directory"
+          for asset in "${assets[@]}"; do
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --dir "$directory"
+          done
+          python3 scripts/package-release/verify-draft-release.py "$directory" "$RELEASE_ID" "$SOURCE_REF" "$SPEC_REF" "$SAM_REF" "$BUNDLE_SHA256"
+
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false
+          for asset in "${assets[@]}"; do
+            curl --fail --silent --show-error --location --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$asset" -o "$RUNNER_TEMP/$asset"
+            cmp "$directory/$asset" "$RUNNER_TEMP/$asset"
+          done

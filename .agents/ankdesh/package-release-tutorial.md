@@ -39,7 +39,7 @@ flowchart TD
     B --> D["sam-flows tests the candidate"]
     C --> E{"Required checks pass?"}
     D --> E
-    E -->|Yes| F["Publish the tested archives"]
+    E -->|Yes| F["Approve and publish the tested archives"]
     E -->|No| G["Investigate and review the failure"]
 ```
 
