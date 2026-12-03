@@ -59,7 +59,7 @@ jobs:
       run:
         working-directory: source
     env:
-      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/source/TEMP_consumer/TEMP_playwright
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/TEMP_consumer/TEMP_playwright
     steps:
       - name: Validate inputs
         working-directory: .
@@ -104,14 +104,14 @@ jobs:
         with:
           repository: ankdesh/spec2gds
           ref: ${{ inputs.consumer_ref }}
-          path: source/TEMP_consumer
+          path: TEMP_consumer
           token: ${{ secrets.RELEASE_CONSUMER_READ_TOKEN || github.token }}
           persist-credentials: false
       - uses: actions/checkout@v6
         with:
           repository: ankdesh/sam-flows
           ref: ${{ inputs.sam_flows_ref }}
-          path: source/TEMP_sam_flows
+          path: TEMP_sam_flows
           token: ${{ secrets.RELEASE_CONSUMER_READ_TOKEN || github.token }}
           persist-credentials: false
       - name: Select application checks
@@ -157,22 +157,22 @@ jobs:
       - name: Pack candidate bytes
         env:
           RELEASE_SUFFIX: ${{ inputs.suffix }}
-        run: node scripts/package-release/pack.mjs --product TEMP_consumer/ai-assistant --sam-flows TEMP_sam_flows --out TEMP_release --suffix "$RELEASE_SUFFIX"
+        run: node scripts/package-release/pack.mjs --product ../TEMP_consumer/ai-assistant --sam-flows ../TEMP_sam_flows --out TEMP_release --suffix "$RELEASE_SUFFIX"
       - name: Build spec2gds against candidate packages
         if: steps.checks.outputs.spec2gds != 'unaffected'
-        run: node scripts/package-release/verify.mjs --from TEMP_release --product TEMP_consumer/ai-assistant --out TEMP_development --development
+        run: node scripts/package-release/verify.mjs --from TEMP_release --product ../TEMP_consumer/ai-assistant --out TEMP_development --development
       - name: Verify clean spec2gds profile installs
         if: steps.checks.outputs.spec2gds != 'unaffected'
         run: >-
           node scripts/package-release/verify.mjs --from TEMP_release
-          --product TEMP_consumer/ai-assistant --built-product TEMP_development/development
+          --product ../TEMP_consumer/ai-assistant --built-product TEMP_development/development
           --out "$RUNNER_TEMP/TEMP_verification"
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - name: Prepare spec2gds test tools
         if: steps.checks.outputs.spec2gds == 'full'
-        working-directory: source/TEMP_consumer
+        working-directory: TEMP_consumer
         run: |
           python -m pip install uv
           uv sync --frozen --all-packages
@@ -182,7 +182,7 @@ jobs:
           sudo apt-get install -y verilator
       - name: Install the Web test browser
         if: steps.checks.outputs.spec2gds == 'full' || steps.checks.outputs.sam_flows == 'full'
-        working-directory: source/TEMP_consumer
+        working-directory: TEMP_consumer
         run: |
           npm --prefix tests/ui-scenarios ci --no-audit --no-fund
           tests/ui-scenarios/node_modules/.bin/playwright install --with-deps chromium
@@ -197,7 +197,7 @@ jobs:
           args=()
           if [[ "$SPEC_CHECK" == short ]]; then args+=(--short); fi
           status=0
-          node scripts/package-release/acceptance.mjs --from TEMP_release --consumer TEMP_consumer --development TEMP_development --verification "$RUNNER_TEMP/TEMP_verification" "${args[@]}" || status=$?
+          node scripts/package-release/acceptance.mjs --from TEMP_release --consumer ../TEMP_consumer --development TEMP_development --verification "$RUNNER_TEMP/TEMP_verification" "${args[@]}" || status=$?
           mv TEMP_verification/release-policy.json "$RUNNER_TEMP/TEMP_verification/"
           rmdir TEMP_verification
           mv "$RUNNER_TEMP/TEMP_verification" TEMP_verification
@@ -205,7 +205,7 @@ jobs:
       - name: Prepare sam-flows test tools
         if: steps.checks.outputs.sam_flows != 'unaffected'
         run: |
-          cp -a TEMP_sam_flows/python "$RUNNER_TEMP/sam-flows-python-source"
+          cp -a ../TEMP_sam_flows/python "$RUNNER_TEMP/sam-flows-python-source"
           python -m venv "$RUNNER_TEMP/sam-flows-python"
           "$RUNNER_TEMP/sam-flows-python/bin/python" -m pip install "$RUNNER_TEMP/sam-flows-python-source[log-analysis]"
           echo "WORKFLOW_PYTHON=$RUNNER_TEMP/sam-flows-python/bin/python" >> "$GITHUB_ENV"
@@ -221,11 +221,11 @@ jobs:
         run: |
           args=()
           if [[ "$CHECK_MODE" == full ]]; then
-            browser=$(node -p 'require.resolve("playwright", { paths: ["./TEMP_consumer/tests/ui-scenarios"] })')
+            browser=$(node -p 'require.resolve("playwright", { paths: ["../TEMP_consumer/tests/ui-scenarios"] })')
             args+=(--browser "$browser")
           fi
           status=0
-          node scripts/package-release/sam-flows.mjs --from TEMP_release --product TEMP_sam_flows --out TEMP_verification/sam-flows --mode "$CHECK_MODE" "${args[@]}" || status=$?
+          node scripts/package-release/sam-flows.mjs --from TEMP_release --product ../TEMP_sam_flows --out TEMP_verification/sam-flows --mode "$CHECK_MODE" "${args[@]}" || status=$?
           if [[ "$CHECK_MODE" == full || ! -s TEMP_verification/sam-flows/approval.json ]]; then exit "$status"; fi
       - name: Verify publication evidence
         run: node scripts/package-release/publish.mjs --from TEMP_release --verification TEMP_verification --archive-only --dry-run
@@ -254,7 +254,7 @@ jobs:
         if: inputs.publish && steps.checks.outputs.sam_flows == 'full'
         run: |
           cp -a TEMP_release/consumer-verification/sam-flows TEMP_release/
-          node scripts/package-release/sam-flows.mjs --from TEMP_release --product TEMP_sam_flows --out "$RUNNER_TEMP/sam-reinstall" --mode published
+          node scripts/package-release/sam-flows.mjs --from TEMP_release --product ../TEMP_sam_flows --out "$RUNNER_TEMP/sam-reinstall" --mode published
       - name: Publish and verify the public release
         if: inputs.publish
         env:
