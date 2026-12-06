@@ -265,8 +265,8 @@
         # The listener's bind IP is accepted separately from this list.
         trustedHosts: !!js ctx.webStartup.trustedHosts
 
-    - id: authentication-token
-      name: '@deepseek-ai/dsh-host-authentication-token'
+    - id: web-shared-access
+      name: '@deepseek-ai/dsh-web-runtime/shared-access'
 
     # Raw Blob and ReadableStream uploads run independently of Connection's
     # RPC and generation service.

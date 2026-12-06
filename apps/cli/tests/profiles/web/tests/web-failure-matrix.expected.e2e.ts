@@ -139,18 +139,13 @@ function start(f: ReturnType<typeof fixture>, extra: string[] = [], nodeArgs: st
     const publishedUrl = /dsh web: (http:\/\/[^\s]+)/u.exec(stdout)?.[1]
     if (!publishedUrl) throw new Error('Missing Web URL')
     const url = new URL(currentServer ? readFileSync(f.serverUrl, 'utf8') : publishedUrl)
-    // The real token plugin publishes once per process; HMR can replace the listener.
-    url.search = new URL(publishedUrl).search
-    const auth = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(10_000) })
-    const cookie = auth.headers.get('set-cookie')?.split(';', 1)[0]
-    if (!cookie) throw new Error('Missing Web authentication cookie')
-    const response = await fetch(new URL('/', url), { headers: { cookie }, signal: AbortSignal.timeout(10_000) })
+    const response = await fetch(url, { signal: AbortSignal.timeout(10_000) })
     expect(response.status).toBe(200)
     const html = await response.text()
     expect(html).toContain('__DSH_BOOT__')
     const bundlePath = /<script src="(plugins\/[^"]+)"/u.exec(html)?.[1]?.replaceAll('&amp;', '&')
     if (!bundlePath) throw new Error('Missing bootstrap bundle URL')
-    const bundle = await fetch(new URL(bundlePath, url), { headers: { cookie }, signal: AbortSignal.timeout(10_000) })
+    const bundle = await fetch(new URL(bundlePath, url), { signal: AbortSignal.timeout(10_000) })
     expect(bundle.status).toBe(200)
     expect(await bundle.text()).not.toBe('')
   }

@@ -43,6 +43,8 @@ kind: "package-reference"
 - [应用启动](../../boot/app-boot/README.zh.md) — 命名配置和有序层。
 - [前端托管](../../host/frontend-static/README.zh.md) — 构建后的浏览器文件。
 
+`./shared-access` 插件为默认 Web 配置提供一个共享浏览器身份。插件输出普通入口 URL，并使用 Connection 的 Host 和 Origin 检查。
+
 <a id="model-experience"></a>
 ## 模型体验
 

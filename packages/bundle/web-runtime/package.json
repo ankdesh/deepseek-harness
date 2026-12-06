@@ -22,12 +22,17 @@
       "types": "./lib/types/startup.d.ts",
       "default": "./lib/startup.js"
     },
+    "./shared-access": {
+      "types": "./lib/types/shared-access.d.ts",
+      "default": "./lib/shared-access.js"
+    },
     "./src/*": "./src/*",
     "./package.json": "./package.json"
   },
   "files": [
     "lib/index.js",
     "lib/startup.js",
+    "lib/shared-access.js",
     "lib/public-url-*.js",
     "lib/types/**/*.d.ts",
     "lib/types/**/*.d.ts.map",

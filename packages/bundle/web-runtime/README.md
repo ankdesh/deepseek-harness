@@ -37,6 +37,8 @@ The startup service accepts host, port, trusted-host, and browser-opening option
 </details>
 
 <a id="further-exploration"></a>
+The `./shared-access` plugin provides the standard Web profile with one shared browser identity. It contributes a plain startup URL and uses Connection’s existing Host and Origin checks.
+
 ## Further Exploration
 
 - [Web bundle](../web-app/README.md) — the complete standard UI composition.

@@ -2,7 +2,6 @@
 
 import type { ChildProcess } from 'node:child_process'
 import { spawn } from 'node:child_process'
-import { stat } from 'node:fs/promises'
 import { request as httpRequest } from 'node:http'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
@@ -64,7 +63,7 @@ function cleanEnvironment(root: string, dshHome: string): NodeJS.ProcessEnv {
   }
 }
 
-/** Start the public source CLI and wait for its authenticated readiness URL. */
+/** Start the public source CLI and wait for its plain readiness URL. */
 async function startWeb(root: string, dshHome: string, port: number): Promise<RunningWeb> {
   const child = spawn(process.execPath, [
     '--import', TSX_LOADER,
@@ -120,7 +119,7 @@ async function stopWeb(running: RunningWeb): Promise<void> {
 }
 
 /** POST one real Remote envelope while controlling the wire Host header. */
-function describeSettings(port: number, host: string, cookie?: string): Promise<HttpResult> {
+function describeSettings(port: number, host: string, origin?: string): Promise<HttpResult> {
   const body = JSON.stringify({
     type: 'client-request',
     rpcId: 'web-auth-real-cli',
@@ -137,7 +136,7 @@ function describeSettings(port: number, host: string, cookie?: string): Promise<
         host,
         'content-type': 'application/json',
         'content-length': Buffer.byteLength(body),
-        ...cookie === undefined ? {} : { cookie },
+        ...origin === undefined ? {} : { origin },
       },
     }, (res) => {
       const chunks: Uint8Array[] = []
@@ -151,8 +150,8 @@ function describeSettings(port: number, host: string, cookie?: string): Promise<
   })
 }
 
-describe('dsh web authentication through the real CLI', () => {
-  it('rejects a forged loopback Host and preserves the browser cookie across restart', { timeout: 180_000 }, async () => {
+describe('dsh web shared access through the real CLI', () => {
+  it('serves the browser and API without credentials and checks Host and Origin', { timeout: 180_000 }, async () => {
     const root = await mkdtemp(join(tmpdir(), 'dsh-web-auth-real-cli-'))
     const dshHome = join(root, '.dsh')
     const port = await freePort()
@@ -163,26 +162,18 @@ describe('dsh web authentication through the real CLI', () => {
       const firstUrl = new URL(first.launchUrl)
       expect(firstUrl.origin).toBe(`http://127.0.0.1:${String(port)}`)
       expect(firstUrl.pathname).toBe('/')
-      expect(firstUrl.searchParams.get('token')).toMatch(/^[A-Za-z0-9_-]{43}$/u)
+      expect(firstUrl.search).toBe('')
 
-      expect(await describeSettings(port, `localhost:${String(port)}`)).toEqual({
-        status: 401,
-        body: 'unauthorized',
-      })
+      const index = await fetch(first.launchUrl, { redirect: 'manual' })
+      expect(index.status).toBe(200)
+      expect(index.headers.has('set-cookie')).toBe(false)
+      expect(await index.text()).toContain('__DSH_BOOT__')
+      expect((await describeSettings(port, 'unexpected.test')).status).toBe(403)
+      expect((await describeSettings(port, firstUrl.host, 'http://unexpected.test')).status).toBe(403)
 
-      const exchange = await fetch(first.launchUrl, { redirect: 'manual' })
-      expect(exchange.status).toBe(303)
-      expect(exchange.headers.get('location')).toBe('./')
-      const setCookie = exchange.headers.get('set-cookie')
-      if (setCookie === null) throw new Error('real CLI token exchange omitted Set-Cookie')
-      expect(setCookie).toContain('HttpOnly')
-      expect(setCookie).toContain('SameSite=Strict')
-      expect(setCookie).not.toContain('Secure')
-      const cookie = setCookie.split(';', 1)[0]!
-
-      const authenticated = await describeSettings(port, firstUrl.host, cookie)
-      expect(authenticated.status).toBe(200)
-      const authenticatedBody: unknown = JSON.parse(authenticated.body)
+      const admitted = await describeSettings(port, firstUrl.host, firstUrl.origin)
+      expect(admitted.status).toBe(200)
+      const authenticatedBody: unknown = JSON.parse(admitted.body)
       expect(authenticatedBody).toMatchObject({
         type: 'server-response',
         rpcId: 'web-auth-real-cli',
@@ -193,11 +184,8 @@ describe('dsh web authentication through the real CLI', () => {
       first = undefined
       second = await startWeb(root, dshHome, port)
       const secondUrl = new URL(second.launchUrl)
-      expect(secondUrl.searchParams.get('token')).not.toBe(firstUrl.searchParams.get('token'))
-      expect((await describeSettings(port, secondUrl.host, cookie)).status).toBe(200)
-
-      const credentialMode = (await stat(join(dshHome, '.credentials.yaml'))).mode & 0o777
-      expect(credentialMode).toBe(0o600)
+      expect(secondUrl.search).toBe('')
+      expect((await describeSettings(port, secondUrl.host)).status).toBe(200)
     } catch (error) {
       const evidence = [first?.output(), second?.output()].filter(value => value !== undefined).join('\n')
       throw new Error(`${error instanceof Error ? error.message : String(error)}\n${redact(evidence)}`, { cause: error })
