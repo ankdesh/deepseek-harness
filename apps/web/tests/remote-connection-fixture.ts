@@ -87,6 +87,7 @@ export async function launchRemoteConnectionFixture(secure: boolean, ticketLifet
     const processHandle = spawn(process.execPath, [
       bin, 'web',
       '--patch', join(REPO_ROOT, 'apps/web/tests/pin-browse-picker.overlay.yml'),
+      '--patch', join(REPO_ROOT, 'apps/web/tests/token-access.overlay.yml'),
       '--patch', overlay,
       '--no-open', '--host', '127.0.0.1', '--port', '0',
       '--trusted-host', 'qr-login.test',

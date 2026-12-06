@@ -591,6 +591,7 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
   const surfaceContext = webRuntimeConfig?.surfaceContext !== false
   // The scaffold's own overrides, above every bundle layer like `--patch` overlays.
   const overlayPatches: PatchOptions[] = [
+    ...loadOverlayPatches('web e2e scaffold', join(REPO_ROOT, 'apps/web/tests/token-access.overlay.yml')),
     // Without HMR the profile applies configuration changes at its next start.
     ...options.profile?.hmr === false ? [{ id: 'hmr', disabled: true }] : [],
     { id: 'session-log-deepseek', config: { enabled: false } },

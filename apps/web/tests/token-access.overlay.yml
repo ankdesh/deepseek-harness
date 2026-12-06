@@ -1,0 +1,5 @@
+- id: web-shared-access
+  disabled: true
+- insert:
+    - id: authentication-token
+      name: '@deepseek-ai/dsh-host-authentication-token'
