@@ -39,3 +39,22 @@ it.each([
   expect(entry.disabled).toBe(disabled)
   expect(entry.fiber !== undefined).toBe(!disabled)
 })
+
+it('keeps the shared Web provider disabled in the Desktop profile', async () => {
+  const rows = loadOverlayPatches('desktop-access', fileURLToPath(new URL('../cordis.patch.yml', import.meta.url)))
+    .flatMap(patch => patch.insert ?? []).filter(row => row.id === 'web-shared-access')
+  expect(rows).toHaveLength(1)
+  const ctx = new Context()
+  onTestFinished(() => ctx.fiber.dispose())
+  ctx.provide('profileContext', {
+    name: 'desktop', dir: '/profile', patchPath: '/profile/cordis.patch.yml', installAnchor: '/profile/package.json',
+    cwd: '/workspace', home: '/home', startedBundles: [], overlayPaths: [], telemetryDisabledEnv: undefined,
+  })
+  ctx.baseUrl = 'file:///'
+  await ctx.plugin(Loader).await()
+  await ctx.loader.root.update(rows)
+  await ctx.loader.await()
+  const provider = ctx.loader.resolve('web-shared-access')
+  expect(provider.disabled).toBe(true)
+  expect(provider.fiber).toBeUndefined()
+})

@@ -267,6 +267,8 @@
 
     - id: web-shared-access
       name: '@deepseek-ai/dsh-web-runtime/shared-access'
+      # Desktop uses the credential supplied privately by its launcher.
+      disabled: !!js "ctx.get('profileContext')?.name === 'desktop'"
 
     # Raw Blob and ReadableStream uploads run independently of Connection's
     # RPC and generation service.
