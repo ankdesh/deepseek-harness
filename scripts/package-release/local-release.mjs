@@ -287,7 +287,7 @@ if (!resuming && existsSync(outputPath)) {
   process.exit(2)
 }
 if (!resuming) mkdirSync(outputPath, { recursive: true })
-mkdirSync(join(outputPath, 'logs'))
+mkdirSync(join(outputPath, 'logs'), { recursive: true })
 const executionTempPath = join(tmpdir(), `dshrl-${process.pid}-${randomBytes(3).toString('hex')}`)
 mkdirSync(executionTempPath, { recursive: true })
 const previousState = resuming ? JSON.parse(readFileSync(join(outputPath, 'run-state.json'), 'utf8')) : undefined
@@ -731,7 +731,8 @@ async function main() {
   verifyCloneHead(samTest, options.samCommit, 'sam-flows')
 
   await stage('dsh-install', join(sourceSnapshot, 'node_modules'), async () => {
-    await runCommand('Install DSH dependencies', options.pnpm, ['install', '--frozen-lockfile'], {
+    await runCommand('Install DSH dependencies', options.pnpm,
+      ['--store-dir', join(outputPath, 'pnpm-store'), 'install', '--frozen-lockfile'], {
       cwd: sourceSnapshot, env: makeEnv(),
     })
     return 'DSH dependencies are installed in the local snapshot.'

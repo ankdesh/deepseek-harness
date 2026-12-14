@@ -271,7 +271,8 @@ async function main() {
   })
 
   await stage('dependencies', join(dshSnapshot, 'node_modules'), async () => {
-    await runCommand('Install DSH dependencies', pnpm, ['install', '--frozen-lockfile'], dshSnapshot)
+    await runCommand('Install DSH dependencies', pnpm,
+      ['--store-dir', join(absoluteOutputPath, 'pnpm-store'), 'install', '--frozen-lockfile'], dshSnapshot)
     return 'DSH dependencies are ready in the run snapshot.'
   })
 
