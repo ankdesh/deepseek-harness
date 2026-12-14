@@ -891,6 +891,7 @@ async function main() {
       options.workflowPython = join(outputPath, 'sam-python/bin/python')
       await stage('sam-tools', join(outputPath, 'sam-python/bin/python'), async () => {
         const pythonDirectory = join(outputPath, 'sam-python')
+        rmSync(pythonDirectory, { recursive: true, force: true })
         await runCommand('Create sam-flows Python environment', options.python,
           ['-m', 'venv', '--without-pip', pythonDirectory], { cwd: outputPath, env: makeEnv() })
         const pythonVersion = options.toolVersions.python.match(/^Python (\d+\.\d+)/)?.[1]
