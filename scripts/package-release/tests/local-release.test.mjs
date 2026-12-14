@@ -63,7 +63,7 @@ function writeFakeTools(directory) {
   const uv = join(directory, 'uv')
   const verilator = join(directory, 'verilator')
   writeExecutable(node, `#!/bin/sh\nif [ "$1" = "--version" ]; then echo v24.22.3; exit 0; fi\nexec '${realNode}' "$@"\n`)
-  writeExecutable(pnpm, `#!/bin/sh\nif [ "$1" = "--version" ]; then echo 11.28.5; exit 0; fi\nif [ -n "${'${INIT_CWD+x}'}" ]; then echo 'INIT_CWD leaked to child process' >&2; exit 38; fi\nif [ "$1" = "install" ]; then touch '${join(directory, 'install-started')}'; if [ -f '${join(directory, 'sleep-enabled')}' ]; then sleep 30; fi; fi\necho 'forced dependency install failure' >&2\nexit 37\n`)
+  writeExecutable(pnpm, `#!/bin/sh\nif [ "$1" = "--version" ]; then echo 11.28.5; exit 0; fi\nif [ -n "${'${INIT_CWD+x}'}" ]; then echo 'INIT_CWD leaked to child process' >&2; exit 38; fi\nif [ "$1" = "--store-dir" ]; then shift 2; fi\nif [ "$1" = "install" ]; then touch '${join(directory, 'install-started')}'; if [ -f '${join(directory, 'sleep-enabled')}' ]; then sleep 30; fi; fi\necho 'forced dependency install failure' >&2\nexit 37\n`)
   writeExecutable(uv, '#!/bin/sh\necho uv 0.0.0\n')
   writeExecutable(verilator, '#!/bin/sh\necho Verilator 0.0.0\n')
   return { node, pnpm, uv, verilator, marker: join(directory, 'install-started') }

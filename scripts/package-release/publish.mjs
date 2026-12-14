@@ -36,6 +36,7 @@ if(shared){
  approvals['sam-flows']=checks['sam-flows']==='unaffected'?{status:'unaffected',reason:policy.reason}:validateSamApproval(verificationDirectory,samIdentity,manifestChecksum,checks['sam-flows'],policy);
 }
 let evidenceBytes,evidence;
+let assistantRecord;
 const specCommit=policy?.existing&&policy.scope==='spec2gds'?policy.consumerCommit:manifest.consumerCommit;
 const acceptance=['application-fast','application-integration','application-release'];
 const assistantAcceptance='application-assistant';
@@ -46,7 +47,7 @@ if(specMode!=='unaffected'){
  const failed=evidence.records.filter(r=>r.required!==false&&r.code!==0);
  const headless=evidence.records.find(r=>r.name==='application-headless'&&!r.sourceDirty&&r.consumerCommit===specCommit);
  if(shared&&specMode!=='assistant'&&!headless)throw new Error('Missing spec2gds headless request verification.');
- const assistantRecord=evidence.records.find(r=>r.name===assistantAcceptance&&!r.sourceDirty&&r.consumerCommit===specCommit);
+ assistantRecord=evidence.records.find(r=>r.name===assistantAcceptance&&!r.sourceDirty&&r.consumerCommit===specCommit);
  const deferred=specMode==='assistant'&&policy?.scope==='sam-flows'&&policy?.other==='defer'&&failed.length===1
   &&failed[0].name===assistantAcceptance&&failed[0].failureKind==='test';
  if((failed.length&&!deferred)||(specMode==='short'&&policy?.other==='defer'&&!deferred))throw new Error('Consumer verification is incomplete or failed.');
