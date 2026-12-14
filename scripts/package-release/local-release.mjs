@@ -892,9 +892,13 @@ async function main() {
       await stage('sam-tools', join(outputPath, 'sam-python/bin/python'), async () => {
         const pythonDirectory = join(outputPath, 'sam-python')
         await runCommand('Create sam-flows Python environment', options.python,
-          ['-m', 'venv', pythonDirectory], { cwd: outputPath, env: makeEnv() })
-        await runCommand('Install sam-flows Python tools', join(pythonDirectory, 'bin/python'),
-          ['-m', 'pip', 'install', `${join(samTest, 'python')}[log-analysis]`], {
+          ['-m', 'venv', '--without-pip', pythonDirectory], { cwd: outputPath, env: makeEnv() })
+        const pythonVersion = options.toolVersions.python.match(/^Python (\d+\.\d+)/)?.[1]
+        if (!pythonVersion) throw new Error('Cannot determine the sam-flows Python site-packages path.')
+        const sitePackages = join(pythonDirectory, 'lib', `python${pythonVersion}`, 'site-packages')
+        mkdirSync(sitePackages, { recursive: true })
+        await runCommand('Install sam-flows Python tools', options.python,
+          ['-m', 'pip', 'install', '--target', sitePackages, `${join(samTest, 'python')}[log-analysis]`], {
             cwd: samTest, env: makeEnv(),
           })
         options.workflowPython = join(pythonDirectory, 'bin/python')
