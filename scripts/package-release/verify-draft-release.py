@@ -56,6 +56,16 @@ def scan_archive(path, prefix, entries):
     require(seen == entries.keys(), f"Missing entries in {path.name}")
 
 
+def archive_file(path, name):
+    with tarfile.open(path, "r|gz") as archive:
+        for entry in archive:
+            if entry.name == name:
+                require(entry.isfile(), f"Expected a regular file: {name}")
+                with archive.extractfile(entry) as source:
+                    return source.read()
+    raise ValueError(f"Missing archive file: {name}")
+
+
 def verify(root, release_id, source, spec, sam, expected_hash):
     require(bundle_hash(root) == expected_hash, "Draft assets differ from the approved bundle")
     raw = (root / "release-manifest.json").read_bytes()
@@ -90,15 +100,46 @@ def verify(root, release_id, source, spec, sam, expected_hash):
         files["verification.json"] = receipt["verificationSha256"]
         require(approvals["spec2gds"]["evidenceSha256"] == receipt["verificationSha256"],
                 "Spec2GDS evidence checksum differs")
-    if approvals["spec2gds"]["status"] == "approved":
+    if approvals["spec2gds"]["status"] in ("approved", "deferred"):
         records = {row["name"]: row for row in receipt["testResults"]}
-        for stage in (*stages, "application-headless"):
-            row = records[stage]
-            require(row["code"] == 0 and row["consumerCommit"] == spec and row["sourceDirty"] is False,
-                    f"Spec2GDS check did not pass: {stage}")
-            if stage in stages:
-                require(row["reportSha256"] == receipt["testReports"][stage],
-                        f"Spec2GDS report checksum differs: {stage}")
+        mode = approvals["spec2gds"].get("mode", "full")
+        if mode == "assistant":
+            stage = "application-assistant"
+            row = records.get(stage)
+            expected_code = 0 if approvals["spec2gds"]["status"] == "approved" else 1
+            require(row and row["code"] == expected_code and row["consumerCommit"] == spec
+                    and row["sourceDirty"] is False,
+                    "Assistant-focused Spec2GDS checks did not pass")
+            report_digest = receipt["testReports"].get(stage)
+            require(report_digest and row.get("reportSha256") == report_digest,
+                    "Assistant report checksum differs")
+            report_bytes = archive_file(root / "consumer-verification.tgz",
+                                        "consumer-verification/application-assistant/summary.json")
+            require(sha256(report_bytes) == report_digest, "Assistant report is missing or has a different checksum")
+            files["application-assistant/summary.json"] = report_digest
+            report = json.loads(report_bytes)
+            required_suites = {"assistant-units", "assistant-browser", "e2e-assistant"}
+            suite_results = {suite["id"]: suite["status"] for suite in report["suites"]}
+            if approvals["spec2gds"]["status"] == "approved":
+                require(report["status"] == "passed" and report["incomplete"] is False
+                        and required_suites.issubset({suite_id for suite_id, status in suite_results.items()
+                                                      if status == "passed"}),
+                        "Assistant acceptance is incomplete")
+            else:
+                require(report["status"] == "failed" and report["incomplete"] is True
+                        and report.get("failureKind") == "test"
+                        and required_suites.issubset(suite_results.keys())
+                        and all(suite_results[suite_id] in ("passed", "failed") for suite_id in required_suites)
+                        and row.get("failureKind") == "test",
+                        "Deferred Assistant evidence does not contain a completed test failure")
+        else:
+            for stage in (*stages, "application-headless"):
+                row = records[stage]
+                require(row["code"] == 0 and row["consumerCommit"] == spec and row["sourceDirty"] is False,
+                        f"Spec2GDS check did not pass: {stage}")
+                if stage in stages:
+                    require(row["reportSha256"] == receipt["testReports"][stage],
+                            f"Spec2GDS report checksum differs: {stage}")
         require(set(receipt["productionLocks"]) == set(manifest["profiles"]),
                 "Spec2GDS profile locks differ")
         for profile, locks in {"development": receipt["developmentLock"],

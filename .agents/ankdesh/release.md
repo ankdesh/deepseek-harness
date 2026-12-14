@@ -1,111 +1,96 @@
 # ankdesh-dsh releases
 
-The [fork constitution](constitution.md#package-releases) defines when to
-release. The public fork runs the workflow and stores the tested package
-archives and install records as GitHub release assets. Start with the
-[package release tutorial](package-release-tutorial.md) for diagrams and
-definitions. Use the [cutover checklist](release-workflow-migration.md)
-for the first public release.
+The [fork constitution](constitution.md#package-releases) defines release policy.
+Use the [local release flow](../../docs/package-release-flow.md) to understand
+the build, evidence files, status page, and downstream review checkouts.
 
-## Set up the public workflow
+## Configure local checkouts
 
-Use the [rehearsal](../../.github/workflows/ankdesh-package-release.yml) and
-[publisher](../../.github/workflows/ankdesh-package-publish.yml) workflows on
-`ankdesh-dsh`. GitHub must see the workflow files on the default branch
-before it can accept a manual run. Set `ankdesh-dsh` as the fork's default
-branch. Keep `master` as the upstream-only reference.
+For final release verification, use local Git checkouts for DSH, Spec2GDS, and sam-flows.
+The runner checks exact Git commits and builds clean snapshots from those
+commits; uncommitted changes are not included.
 
-The `ankdesh` account starts the publisher on `ankdesh-dsh` after reviewing
-the draft and checksum. Starting the workflow is the approval to publish.
-The publisher uses the run's `GITHUB_TOKEN` with `contents: write`.
-The rehearsal token has read access. Give `package-release-rehearsal` the
-model credentials needed for hosted checks. If a consumer repository
-is private, give the rehearsal `RELEASE_CONSUMER_READ_TOKEN` with read access.
-
-Release approval uses deterministic tests in both apps. Run the Spec2GDS live
-profiles separately when needed. To run the optional sam-flows Bedrock
-check, pass `--live` to the full verifier and configure the Bedrock credentials.
+Copy [release.local.example.json](../../release.local.example.json) to the
+ignored file `release.local.json` and set the checkout paths, package suffix,
+and any local tool paths.
+Command-line options override environment variables, which override values in
+`release.local.json`.
 
 ## Run a release
 
-1. Choose an unused `ankdesh.N` suffix and pin exact clean commits for DSH,
-   Spec2GDS, and sam-flows. For the first release, use `joint` and run both full
-   suites locally. Use the commands from the rehearsal workflow. Keep the
-   tested archives and verification directory. The hosted rehearsal also
-   runs the checks, but its runner keeps no release bundle for later use.
-2. Prepare the public files with the commands below. The first command checks
-   the complete deterministic evidence, against the candidate and
-   writes the promotion receipt and verified install files.
-3. Check clean installs for both approved apps using those files. For
-   Spec2GDS, run the adoption command with the staged receipt in a disposable
-   checkout, then run the archive install and both clean profile installs.
-   For sam-flows, run its archive install in a disposable checkout. Keep
-   evidence and logs locally. Review the five proposed public assets before
-   uploading them.
-4. Create a draft in the public DSH repository with tag
-   `harness-v<release-id>`. Set its target to the exact tested DSH commit and
-   upload the five files listed below. Run **Publish tested ankdesh DSH
-   packages** with the release ID, three tested commit IDs, and the checksum
-   printed locally. The job checks the draft and publishes those files
-   as soon as the checks pass. It then downloads and compares each public asset.
-5. Rehearse rollback on a copy of saved data. Keep the prior install or record
-   how to recreate it. Check whether the earlier release can read the data.
-   After the first joint release and rollback rehearsal, set
-   `JOINT_PILOT_RELEASE` to its ID.
+Choose an unused `ankdesh.N` suffix and run final release verification for the
+candidate.
 
 ```sh
-node scripts/package-release/publish.mjs --from TEMP_release \
-  --verification TEMP_verification --archive-only
-tar -C TEMP_release -czf TEMP_release/package-archives.tgz packages
-tar -C TEMP_release -czf TEMP_release/consumer-verification.tgz consumer-verification
-python3 scripts/package-release/verify-draft-release.py --hash TEMP_release
+pnpm run release:local -- --suffix ankdesh.22
 ```
 
-The five public files are `release-manifest.json`, `release-manifest.sha256`,
-`promotion.json`, `package-archives.tgz`, and `consumer-verification.tgz`.
-Use the locally printed checksum as the approval input. A change to any
-asset requires a new checksum and approval. Package byte changes require
-a fresh candidate and tests.
+The command prints a link to `status.html` before preflight starts.
+Open the page in a browser and refresh it to see the shared candidate steps,
+the parallel Spec2GDS and sam-flows lanes, each blocker, and artifact paths.
+The page does not display or link to command output; the runner stores output
+separately in the run folder.
 
-After the pilot, select the requesting app in `release_scope`. Leave
-`other_check` on `check` for shared changes or unclear impact. Select
-`unaffected` with a reason when the change affects only the requesting app.
-Select `defer` with a reason after confirming a short-check failure belongs
-only to the other app. The requesting app's full checks and common checks
-still apply.
+Spec2GDS approval requires clean profile installs and the `assistant-units`,
+`assistant-browser`, and `e2e-assistant` suites. The evaluation catalogue check
+is diagnostic evidence and does not block approval. sam-flows keeps its full
+suite. A failure in one application lane does not cancel the other lane.
+Shared candidate or provenance failures block both applications.
 
-## Adopt a published release
+For a later app-specific release, pass `--scope spec2gds` or `--scope sam-flows`
+and a local `promotion.json` from a completed joint release with
+`--pilot-receipt PATH`.
+Keep `--other-check check` when the impact is shared or unclear.
+Use `--other-check unaffected --other-reason TEXT` only when the change affects
+one application.
+Use `--other-check defer --other-reason TEXT` only when the selected check has
+a confirmed application-specific test failure. Shared candidate, install, and
+setup failures block release approval.
 
-Download the manifest, checksum, promotion receipt, `package-archives.tgz`,
-and `consumer-verification.tgz` from the public DSH release. Check that the
-receipt lists your app as approved. Use the same approved application commit.
+The `--out PATH` option selects a new run folder; it must not already exist.
+Without this option, the runner creates a unique folder under
+`TEMP_local_package_releases/`.
 
-- **Spec2GDS.** Extract the archives and put the individual `.tgz` files beside
-  the manifest. Extract `consumer-verification.tgz`. Run
-  `node ai-assistant/scripts/adopt-harness-release.mjs RELEASE CONSUMER_VERIFICATION`
-  in the app checkout. Check the archive install and clean installs for
-  `spec2gds-web` and `spec2gds-headless` before shipping.
-- **sam-flows.** Extract the archives into `RELEASE/packages/`. Extract
-  `consumer-verification.tgz` and put its `sam-flows` folder beside the
-  manifest and promotion receipt. Run
-  `node scripts/package-release/sam-flows.mjs --from RELEASE --product SAM_CHECKOUT --out NEW_OUTPUT --mode published --apply`
-  from the fork. It checks the archives and verified lock, tests a clean
-  install, and updates the app with the pin, lockfiles, and required archives.
+Use `--resume PATH` to continue a run after you fix a local setup problem.
+Preflight runs again. The runner reuses a passed step only when its saved input
+fingerprint and output marker match the current commits, policy, tool versions,
+and candidate checksum.
 
-Commit the app's new pin, npm lockfiles, package manifests, and local archives.
-Keep access to earlier private registry versions for any installs that still
-use them.
+Use `pnpm run release:quick -- --spec2gds PATH --suffix ankdesh.N` to test a
+dirty DSH change. The command copies the change into a run snapshot, builds the
+changed package projects and their TypeScript reference dependencies, then
+falls back to the full build for shared build changes or missing outputs. It
+installs the candidate into a clean Spec2GDS snapshot and runs the selected
+Assistant suites. It does not publish packages or change pins.
 
-## Approve a release later
+## Review local artifacts
 
-Use the original release assets. Extract the archives into
-`RELEASE/packages/` and run the workflow's full commands for the new clean
-consumer commit. For sam-flows, pass `--existing` to its full verifier.
+After all required steps pass, inspect `run-summary.json`, `release/`, and the
+two archive bundles in the run folder.
+The bundle contains the manifest, manifest checksum, promotion receipt,
+package archive bundle, and consumer verification bundle.
+Use `promotion.json` to review approval status, tested commit IDs, and evidence
+checksums.
 
-In the verification output, record `release-policy.json` with the requesting
-app as `scope`, `other` set to `unaffected`, `reason` set to
-`Existing release adoption`, the completed pilot ID as `pilot`, `existing`
-set to true, and the new app commit as `consumerCommit`. Run
-`node scripts/package-release/publish.mjs --from RELEASE --verification VERIFICATION --archive-only --approve-existing --receipt-out NEW_RECEIPT`.
-Keep the original record and use the new receipt and verification files for
-adoption. For an older registry release, omit `--archive-only`.
+The coordinator does not run GitHub Actions, query GitHub releases, create a
+GitHub draft, or upload release assets.
+Any later distribution step must use the locally verified bundle and remain
+separate from this release run.
+
+## Review downstream updates
+
+When an app has full approval, inspect its staged changes under
+`review/spec2gds/` or `review/sam-flows/`.
+The runner creates no commits in these review checkouts.
+Review each diff and run the application's normal checks before you commit its
+dependency pin, lockfiles, and local archives.
+
+Keep the prior app pin and release bundle for rollback.
+Check saved-data compatibility before you switch back to an earlier package.
+
+## Host requirements
+
+The release checks target Linux x64 with glibc and Node 24.22.3 or later in the
+Node 24 line.
+The checks also need pnpm, npm, Python, Playwright, browser system libraries,
+and network access for dependency installation.

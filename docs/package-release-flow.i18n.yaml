@@ -1,0 +1,37 @@
+# Bilingual-pair consistency record for package-release-flow.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/package-release-flow.md
+/:
+  en: e3b0c44298fc1c14
+  zh: de51ee1a3b048e4f
+/dsh-package-release-flow:
+  en: 7c59af416a0a3c6f
+  zh: a0cc1ac83105ed08
+/dsh-package-release-flow/summary:
+  en: ee2968dc50e7b4cb
+  zh: cc7edfde55d9273e
+/dsh-package-release-flow/table-of-contents:
+  en: 5c62437a29550bb3
+  zh: 1bedbad1c6512584
+/dsh-package-release-flow/before-you-start:
+  en: fbdb4e3a1fb41816
+  zh: af09ec67c15e359a
+/dsh-package-release-flow/run-the-local-flow:
+  en: e0b93822d028ddce
+  zh: e7e6c5f0ea3b1da9
+/dsh-package-release-flow/read-the-status-page:
+  en: 0030ad12c657824f
+  zh: 5b1a8798db45b7d7
+/dsh-package-release-flow/understand-the-release-files:
+  en: 2e0e5e472c09ac3f
+  zh: c8cb3d4dc43b912d
+/dsh-package-release-flow/review-downstream-changes:
+  en: bd9c4d73f35c7967
+  zh: f475745f36cd2a34
+/dsh-package-release-flow/configuration-and-limits:
+  en: 449280bfd4e6b386
+  zh: c07d200718663f16
+/dsh-package-release-flow/further-exploration:
+  en: f9377488f513245c
+  zh: 9c073885e1046ed1

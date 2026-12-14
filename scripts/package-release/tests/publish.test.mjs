@@ -59,7 +59,7 @@ test('publishing supplies an explicit prerelease tag and creates a receipt after
  const commands=readFileSync(join(f.root,'commands.jsonl'),'utf8').trim().split('\n').map(line=>JSON.parse(line));assert.deepEqual(commands.map(args=>args[0]),['view','publish','view','view','view','view']);
 });
 
-function sharedFixture(t,{scope='joint',other='check',failedHeadless=false,missingSample=false}={}){
+function sharedFixture(t,{scope='joint',other='check',failedAssistant=false,missingSample=false}={}){
  const f=fixture(t);
  const path=join(f.root,'release-manifest.json');
  const manifest=JSON.parse(readFileSync(path));
@@ -69,7 +69,15 @@ function sharedFixture(t,{scope='joint',other='check',failedHeadless=false,missi
  const checksum=digest(bytes);
  writeFileSync(join(f.root,'release-manifest.sha256'),checksum+'\n');
  f.evidence.releaseManifestSha256=checksum;
- f.evidence.records.push({name:'application-headless',consumerCommit:manifest.consumerCommit,sourceDirty:false,code:failedHeadless?1:0});
+ f.evidence.records.push({name:'application-headless',consumerCommit:manifest.consumerCommit,sourceDirty:false,code:0});
+ const summary={status:failedAssistant?'failed':'passed',incomplete:failedAssistant,failureKind:failedAssistant?'test':null,suites:[
+  {id:'assistant-units',status:failedAssistant?'failed':'passed'},
+  {id:'assistant-browser',status:'passed'},{id:'e2e-assistant',status:'passed'},
+ ]};
+ const summaryBytes=JSON.stringify(summary);mkdirSync(join(f.root,'application-assistant'));
+ writeFileSync(join(f.root,'application-assistant/summary.json'),summaryBytes);
+ f.evidence.records.push({name:'application-assistant',consumerCommit:manifest.consumerCommit,sourceDirty:false,
+  code:failedAssistant?1:0,reportSha256:digest(summaryBytes),failureKind:failedAssistant?'test':undefined,required:true});
  f.save();
  writeFileSync(join(f.root,'release-policy.json'),JSON.stringify({scope,other,reason:'Confirmed fixture failure in spec2gds',pilot:'0.2.2-ankdesh.1'}));
  const verified=join(f.root,'sam-flows/verified');mkdirSync(verified,{recursive:true});
@@ -91,11 +99,11 @@ test('joint publication requires deterministic evidence tied to the same candida
  const failed=missing.run();
  assert.notEqual(failed.status,0);assert.match(failed.stderr,/Missing sam-flows verification: sample/);
 });
-test('only a reviewed application-specific failure can defer spec2gds',t=>{
- const deferral=sharedFixture(t,{scope:'sam-flows',other:'defer',failedHeadless:true});
+test('only a reviewed Assistant-specific failure can defer spec2gds',t=>{
+ const deferral=sharedFixture(t,{scope:'sam-flows',other:'defer',failedAssistant:true});
  const success=deferral.run();assert.equal(success.status,0,success.stderr);
- const unknown=sharedFixture(t,{scope:'sam-flows',failedHeadless:true}).run();
+ const unknown=sharedFixture(t,{scope:'sam-flows',failedAssistant:true}).run();
  assert.notEqual(unknown.status,0);assert.match(unknown.stderr,/verification is incomplete or failed/);
- const early=sharedFixture(t,{scope:'joint',other:'defer',failedHeadless:true}).run();
+ const early=sharedFixture(t,{scope:'joint',other:'defer',failedAssistant:true}).run();
  assert.notEqual(early.status,0);assert.match(early.stderr,/joint release requires both/);
 });

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="20">
+  <title>Quick local DSH verification</title>
+  <style>
+    :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
+    body { max-width: 980px; margin: 0 auto; padding: 2rem 1.25rem; }
+    h1 { margin-bottom: .2rem; }
+    .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .8rem; margin: 1.5rem 0; }
+    .panel, .step { border: 1px solid color-mix(in srgb, CanvasText 22%, transparent); border-radius: .65rem; padding: .9rem; }
+    .steps { display: grid; gap: .65rem; }
+    .step { display: grid; grid-template-columns: 110px minmax(180px, .8fr) minmax(0, 2fr); gap: .7rem; align-items: start; }
+    .step b { font-size: .8rem; }
+    .passed b { color: #16803c; }
+    .running b { color: #1769aa; }
+    .failed b, .blocked b, .interrupted b { color: #bf3030; }
+    span, code { overflow-wrap: anywhere; }
+    .muted { opacity: .72; }
+    @media (max-width: 650px) { .step { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <h1>Quick local DSH candidate check</h1>
+  <p class="muted">Refresh this page to see saved status. This page does not show or link to logs.</p>
+  <section class="summary" aria-label="Run summary">
+    <div class="panel"><strong>Candidate</strong><br><code>{{releaseId}}</code></div>
+    <div class="panel"><strong>Current stage</strong><br>{{currentStage}}</div>
+    <div class="panel"><strong>Blocker</strong><br>{{blocker}}</div>
+    <div class="panel"><strong>Last update</strong><br>{{updatedAt}}</div>
+    <div class="panel"><strong>Run folder</strong><br><code>{{outputPath}}</code></div>
+  </section>
+  <section aria-label="Verification steps">
+    <h2>Steps</h2>
+    <div class="steps">{{steps}}</div>
+  </section>
+  <p class="muted">The candidate and evidence stay in this local run folder. No package publish or pin update is performed.</p>
+</body>
+</html>

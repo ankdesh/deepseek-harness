@@ -38,19 +38,39 @@ if(shared){
 let evidenceBytes,evidence;
 const specCommit=policy?.existing&&policy.scope==='spec2gds'?policy.consumerCommit:manifest.consumerCommit;
 const acceptance=['application-fast','application-integration','application-release'];
+const assistantAcceptance='application-assistant';
 if(specMode!=='unaffected'){
  evidenceBytes=readFileSync(join(verificationDirectory,'verification.json'));
  evidence=JSON.parse(evidenceBytes);
  if(evidence.registryMode!=='live-candidate'||evidence.releaseManifestSha256!==manifestChecksum||evidence.releaseId!==manifest.releaseId||!evidence.records.length)throw new Error('Consumer verification is incomplete or failed.');
- const failed=evidence.records.filter(r=>r.code!==0);
+ const failed=evidence.records.filter(r=>r.required!==false&&r.code!==0);
  const headless=evidence.records.find(r=>r.name==='application-headless'&&!r.sourceDirty&&r.consumerCommit===specCommit);
- if(shared&&!headless)throw new Error('Missing spec2gds headless request verification.');
- const deferred=specMode==='short'&&policy?.other==='defer'&&failed.length===1&&failed[0]===headless&&headless.code===1;
+ if(shared&&specMode!=='assistant'&&!headless)throw new Error('Missing spec2gds headless request verification.');
+ const assistantRecord=evidence.records.find(r=>r.name===assistantAcceptance&&!r.sourceDirty&&r.consumerCommit===specCommit);
+ const deferred=specMode==='assistant'&&policy?.scope==='sam-flows'&&policy?.other==='defer'&&failed.length===1
+  &&failed[0].name===assistantAcceptance&&failed[0].failureKind==='test';
  if((failed.length&&!deferred)||(specMode==='short'&&policy?.other==='defer'&&!deferred))throw new Error('Consumer verification is incomplete or failed.');
  for(const profile of Object.keys(manifest.profiles))for(const stage of ['install','graph','config','help','lock','ci','locked-graph','locked-config','assembly','assembled-config'])if(!evidence.records.some(r=>r.name===profile+'-'+stage&&r.code===0))throw new Error(`Missing verification: ${profile}-${stage}`);
  for(const [profile,definition]of Object.entries(manifest.profiles))if(definition.packages?.includes('@ankdesh/ankdesh-web-runtime')&&!evidence.records.some(r=>r.name===profile+'-web-start'&&r.code===0))throw new Error(`Missing verification: ${profile}-web-start`);
  if(specMode==='full')for(const stage of acceptance)if(!evidence.records.some(r=>r.name===stage&&r.code===0&&!r.sourceDirty&&r.consumerCommit===specCommit))throw new Error(`Missing consumer acceptance evidence: ${stage}`);
- if(shared)approvals.spec2gds={status:deferred?'deferred':specMode==='full'?'approved':'checked',commit:specCommit,profiles:Object.keys(manifest.profiles),node:evidence.node,platform:manifest.platform,arch:manifest.arch,evidenceSha256:hash(evidenceBytes),...(deferred?{reason:policy.reason}:{})};
+ if(specMode==='assistant'){
+  if(!assistantRecord)throw new Error('Missing Assistant-focused Spec2GDS acceptance evidence.');
+  const reportPath=join(verificationDirectory,assistantAcceptance,'summary.json');
+  const reportBytes=readFileSync(reportPath);
+  const report=JSON.parse(reportBytes);
+  if(assistantRecord.reportSha256!==hash(reportBytes))throw new Error('Assistant-focused Spec2GDS report checksum differs.');
+  const requiredSuites=['assistant-units','assistant-browser','e2e-assistant'];
+  if(deferred){
+   if(assistantRecord.code!==1||report.status!=='failed'||report.failureKind!=='test'||!report.incomplete
+    ||!requiredSuites.every(id=>report.suites.some(s=>s.id===id&&['passed','failed'].includes(s.status)))){
+    throw new Error('Deferred Assistant evidence does not contain completed test failures.');
+   }
+  }else if(assistantRecord.code!==0||report.status!=='passed'||report.incomplete
+    ||!requiredSuites.every(id=>report.suites.some(s=>s.id===id&&s.status==='passed'))){
+   throw new Error('Assistant-focused Spec2GDS acceptance report is missing or incomplete.');
+  }
+ }
+ if(shared)approvals.spec2gds={status:deferred?'deferred':specMode==='full'||specMode==='assistant'?'approved':'checked',commit:specCommit,mode:specMode,profiles:Object.keys(manifest.profiles),node:evidence.node,platform:manifest.platform,arch:manifest.arch,evidenceSha256:hash(evidenceBytes),...(deferred?{reason:policy.reason}:{})};
 }else approvals.spec2gds={status:'unaffected',reason:policy.reason};
 for(const p of manifest.packages) {
  const bytes=readFileSync(join(directory,'packages',p.file));
@@ -58,7 +78,7 @@ for(const p of manifest.packages) {
 }
 const productionLocks={},consumerFiles=[];
 const developmentLock={};
-if(specMode==='full')for(const filename of ['package.json','package-lock.json']){
+ if(specMode==='full'||specMode==='assistant')for(const filename of ['package.json','package-lock.json']){
  const bytes=readFileSync(join(verificationDirectory,'development',filename));
  if(evidence.developmentLock?.[filename]!==hash(bytes))throw new Error('Verified development lock no longer matches its tested checksum.');
  developmentLock[filename]=hash(bytes);consumerFiles.push({profile:'development',filename,bytes});
@@ -72,7 +92,13 @@ if(specMode==='full')for(const stage of acceptance){
  testReports[stage]=hash(bytes);
  if(!archiveOnly)consumerFiles.push({profile:stage,filename:'summary.json',bytes});
 }
-if(specMode==='full')for(const [profile,definition]of Object.entries(manifest.profiles)){
+if(specMode==='assistant'&&assistantRecord){
+ const bytes=readFileSync(join(verificationDirectory,assistantAcceptance,'summary.json'));
+ if(assistantRecord.reportSha256!==hash(bytes))throw new Error('Assistant report checksum differs from its verification record.');
+ testReports[assistantAcceptance]=hash(bytes);
+ consumerFiles.push({profile:assistantAcceptance,filename:'summary.json',bytes});
+}
+if(specMode==='full'||specMode==='assistant')for(const [profile,definition]of Object.entries(manifest.profiles)){
  if(!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(profile))throw new Error('Invalid release profile name.');
  productionLocks[profile]={};
  for(const filename of ['package.json','package-lock.json',...(!archiveOnly&&existsSync(join(verificationDirectory,profile,'measurements.json'))?['measurements.json']:[])]){

@@ -43,14 +43,14 @@ function evidence(t, changes = {}) {
   return directory
 }
 
-test('the first release requires both full checks', () => {
-  assert.deepEqual(requiredChecks({ scope: 'joint', other: 'check' }), { spec2gds: 'full', 'sam-flows': 'full' })
+test('a joint release uses the Assistant Spec2GDS gate and the full sam-flows gate', () => {
+  assert.deepEqual(requiredChecks({ scope: 'joint', other: 'check' }), { spec2gds: 'assistant', 'sam-flows': 'full' })
   assert.throws(() => requiredChecks({ scope: 'joint', other: 'defer' }), /requires both/)
   assert.throws(() => requiredChecks({ scope: 'sam-flows', other: 'check' }), /completed joint pilot/)
 })
 
 test('a later release checks the other application unless it is unaffected', () => {
-  assert.deepEqual(requiredChecks({ scope: 'sam-flows', other: 'check', pilot }), { spec2gds: 'short', 'sam-flows': 'full' })
+  assert.deepEqual(requiredChecks({ scope: 'sam-flows', other: 'check', pilot }), { spec2gds: 'assistant', 'sam-flows': 'full' })
   assert.throws(() => requiredChecks({ scope: 'sam-flows', other: 'unaffected', pilot }), /Record the reason/)
   assert.deepEqual(requiredChecks({ scope: 'sam-flows', other: 'unaffected', reason: 'sam-flows only', pilot }),
     { spec2gds: 'unaffected', 'sam-flows': 'full' })

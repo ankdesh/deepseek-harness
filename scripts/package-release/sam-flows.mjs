@@ -13,6 +13,7 @@ const { values } = parseArgs({ options: {
   mode: { type: 'string' }, live: { type: 'boolean' }, browser: { type: 'string' }, existing: { type: 'boolean' }, apply: { type: 'boolean' },
 } })
 const { from, product, out, mode = 'full', browser } = values
+const npmBin = process.env.DSH_RELEASE_NPM || 'npm'
 assert(from && product && out && ['full', 'short', 'published'].includes(mode), 'Supply --from, --product, --out and --mode full|short|published.')
 const output = resolve(out)
 assert(!existsSync(output), 'Use a new verification output directory.')
@@ -122,7 +123,7 @@ const run = async (name, command, args) => {
 const node = (name, args) => run(name, process.execPath, args)
 try {
   if (!publicArchives) writeFileSync(join(install, '.npmrc'), `@ankdesh:registry=${registry?.url ?? publishedRegistry}\n`)
-  if (!published) await run('resolve', 'npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'])
+  if (!published) await run('resolve', npmBin, ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'])
   const lock = read('package-lock.json')
   const seen = new Set()
   for (const [location, value] of Object.entries(lock.packages)) {
@@ -148,11 +149,11 @@ try {
   assert(seen.has('@ankdesh/dsh-sdk-app'), 'Missing packaged SDK smoke dependency.')
   for (const name of Object.keys(dependencies).filter(name => name.startsWith('@ankdesh/'))) assert(seen.has(name), name)
   if (!published || publicArchives) write('package-lock.json', lock)
-  await run('install', 'npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'])
-  await run('build', 'npm', ['run', 'build'])
+  await run('install', npmBin, ['ci', '--ignore-scripts', '--no-audit', '--no-fund'])
+  await run('build', npmBin, ['run', 'build'])
   for (const profile of profiles) await node(profile + '-config', ['scripts/launch.mjs', profile, '--dump-config'])
   if (mode === 'full') {
-    await run('unit', 'npm', ['test'])
+    await run('unit', npmBin, ['test'])
     await node('scripted', ['scripts/smoke-dsh.mjs'])
     assert(browser && existsSync(browser), 'Supply --browser with the Playwright module path.')
     await node('web', [join(import.meta.dirname, 'web-smoke.mjs'), install, resolve(browser)])

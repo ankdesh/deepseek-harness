@@ -23,9 +23,9 @@ flowchart LR
 
 ## 2. Test one set of archives
 
-A **commit** identifies an exact snapshot of the source code. The release
-workflow builds from a clean DSH commit and records the exact application commits
-it tests. The result is a **candidate**, a set of packages waiting for approval.
+A **commit** identifies an exact snapshot of the source code. Final release
+verification builds from clean DSH, Spec2GDS, and sam-flows commits and records
+all three IDs. The result is a **candidate**, a set of packages waiting for checks.
 
 The **release manifest** is the list of packages in the candidate. It records each
 package name, version, archive filename, and checksum. A **checksum** is a
@@ -35,51 +35,56 @@ that the downloaded file has the expected bytes.
 ```mermaid
 flowchart TD
     A["Exact DSH commit"] --> B["Candidate archives and manifest"]
-    B --> C["Spec2GDS tests the candidate"]
-    B --> D["sam-flows tests the candidate"]
+    B --> C["Spec2GDS Assistant gate"]
+    B --> D["sam-flows full gate"]
     C --> E{"Required checks pass?"}
     D --> E
-    E -->|Yes| F["Approve and publish the tested archives"]
-    E -->|No| G["Investigate and review the failure"]
+    E -->|Yes| F["Create the local release bundle"]
+    E -->|No| G["Review both application results"]
 ```
 
-The first joint release requires full checks in both apps. After that, a release
-requested by Spec2GDS requires full Spec2GDS checks. If the change affects shared
-code or its impact is unclear, sam-flows runs a short check. A shared or
-unexplained failure blocks publication. The runbook explains when a confirmed
-app-specific failure can defer that app's adoption. [Release runbook](release.md#run-a-release)
+After the shared candidate passes provenance and integrity checks, the runner
+executes Spec2GDS and sam-flows in parallel. A failure in one application does
+not cancel the other. A shared candidate failure blocks both applications.
 
-## 3. Find the files after publication
+Spec2GDS requires clean profile installs and the `assistant-units`,
+`assistant-browser`, and `e2e-assistant` suites. The last suite checks Assistant
+launch from both editors. The evaluation catalogue check records diagnostic
+evidence and does not block approval. sam-flows keeps its full deterministic
+gate. [Release runbook](release.md#run-a-release)
 
-The **GitHub release** is a public record on the DSH fork. It holds the
-downloadable package archives and records for checking and installing them.
+## 3. Find the local release files
+
+The local run folder contains the package archives, manifest, checksum,
+promotion receipt, and consumer verification evidence. The runner does not
+create a GitHub draft or publish package files.
 
 ```mermaid
 flowchart TD
-    A["Tested package archives"] --> B["Public GitHub release"]
-    B --> C["One download named package-archives.tgz"]
+    A["Tested package archives"] --> B["Local release folder"]
+    B --> C["package-archives.tgz"]
     B --> D["Manifest, checksums, and approval record"]
     C --> E["Unpack to recover the original individual archives"]
 ```
 
-The outer archive collects the individual files for a single download.
-Unpacking it gives you the same files that the workflow tested. The
-**promotion receipt** ties the published set to its verification results
-and records each app's approval status. Later verification can use the
-original archives from the public release. [Release runbook](release.md#approve-a-release-later)
+The outer archive collects the individual package files. Unpacking it gives you
+the same files that final release verification tested. The **promotion receipt**
+ties those files to the verification results and records each app's approval
+status. Keep the run folder as the local source for later review and rollback.
+[Release runbook](release.md#review-local-artifacts)
 
-## 4. Adopt the release in Spec2GDS
+## 4. Review downstream app updates
 
 To **adopt** a release means to update an app to use the approved package set.
-Spec2GDS puts the individual archives in `ai-assistant/vendor/harness/`. It
-commits them with the manifest, the release pin, and the lockfiles. The **release
-pin** selects an exact DSH release. An npm **lockfile** records the exact package
-versions and integrity values npm uses for an install.
+The local runner stages Spec2GDS and sam-flows changes in review snapshots under
+the run folder. It does not commit those changes to either application's
+checkout. The **release pin** selects an exact DSH release. An npm **lockfile**
+records the exact package versions and integrity values npm uses for an install.
 
 ```mermaid
 flowchart LR
-    A["Download package-archives.tgz"] --> B["Unpack and verify"]
-    B --> C["Commit individual .tgz files, manifest, pin, and lockfiles"]
+    A["Read package-archives.tgz"] --> B["Unpack and verify"]
+    B --> C["Review staged archives, manifest, pin, and lockfiles"]
     C --> D["Clean Web install"]
     C --> E["Clean headless install"]
     D --> F["Ship Spec2GDS"]
@@ -89,17 +94,21 @@ flowchart LR
 A **profile** is a named configuration. The Web profile includes the browser
 interface. The headless profile runs without it. Each profile installs what its
 lockfile specifies. A **clean install** starts in a fresh directory and checks
-that the pinned files are sufficient. sam-flows can install from the same public archives or keep its current
-version until it approves the new one.
-[Adoption steps](release.md#adopt-a-published-release)
+that the pinned files are sufficient. sam-flows can use the same approved
+archive set after its full gate passes.
+[Adoption steps](release.md#review-downstream-updates)
 
 ## 5. Follow a small fix
 
 If a fix changes only Spec2GDS, keep its approved DSH release pin. If it changes
-DSH package contents, build and verify a new candidate before changing the pin.
-The current packer gives the whole selected set a fresh suffix, so even a small
-DSH fix can add many new archive files to the Spec2GDS Git history. The outer
-download archive and the individual files in Git have separate roles.
+DSH package contents, use `pnpm run release:quick -- --spec2gds PATH --suffix ankdesh.N`
+to test the dirty change in an isolated Spec2GDS snapshot. Run final release
+verification before you change any downstream pin.
+
+A new candidate gives the selected packages a fresh suffix. Even a small DSH
+fix can add many archive files to an app repository after adoption. The outer
+archive bundles those files for local transfer; the app lockfiles retain exact
+package versions and integrity values.
 
 A **rollback** switches back to a previous working release. Keep its package pin
 and lockfiles. Before switching back, check that the earlier version can read

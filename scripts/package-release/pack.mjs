@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {openSync, closeSync, mkdtempSync, rmSync, cpSync, existsSync, globSync, mkdirSync, readFileSync, readdirSync, writeFileSync, realpathSync} from 'node:fs';
 import {dirname, join, resolve, relative} from 'node:path';
 import {builtinModules} from 'node:module';
-import {spawn} from 'node:child_process';
+import {execFileSync,spawn} from 'node:child_process';
 import {candidateManifest, productRoots} from './consumer-manifest.mjs';
 async function capture(command,args,options={}) {
   const temporary=mkdtempSync(join(dirname(output),'TEMP_package_release-'));
@@ -57,6 +57,14 @@ if(values.source)root=resolve(values.source);
 if (existsSync(output)) throw new Error(`Output already exists: ${output}`);
 const dirty = (await capture('git',['status','--porcelain'],{cwd:root,encoding:'utf8'})).trim();
 if (dirty && !values['allow-dirty']) throw new Error('Release packing requires a clean checkout. --allow-dirty is only for local candidate checks.');
+let sourceDiffSha256=null;
+if(dirty){
+  const fingerprint=createHash('sha256');
+  fingerprint.update('tracked-diff\0').update(execFileSync('git',['diff','HEAD','--binary'],{cwd:root}));
+  const untracked=execFileSync('git',['ls-files','--others','--exclude-standard','-z'],{cwd:root,encoding:'utf8'}).split('\0').filter(Boolean).sort();
+  for(const file of untracked){fingerprint.update('\0untracked\0').update(file).update('\0').update(readFileSync(join(root,file)));}
+  sourceDiffSha256=fingerprint.digest('hex');
+}
 const index = new Map();
 for (const pattern of ['packages/*/*/package.json','tools/*/package.json','vendor/*/package.json','apps/cli/package.json','apps/web/package.json','native/system/packages/*/package.json']) {
   for (const file of globSync(pattern,{cwd:root})) {const directory=dirname(join(root,file));const manifest=json(join(root,file));index.set(manifest.name,{directory,manifest});}
@@ -211,7 +219,7 @@ const sourceCommit=(await capture('git',['rev-parse','HEAD'],{cwd:root,encoding:
 const consumerCommit=(await capture('git',['rev-parse','HEAD'],{cwd:product,encoding:'utf8'})).trim();
 const consumerDirty=Boolean((await capture('git',['status','--porcelain'],{cwd:product,encoding:'utf8'})).trim());
 if(consumerDirty&&!values['allow-dirty'])throw new Error('Release packing requires a clean consumer checkout.');
-const manifest={schemaVersion:1,releaseId:versions.get('@deepseek-ai/dsh'),sourceCommit,upstreamCommit:framework.upstreamCommit,sourceDirty:!!dirty,consumerCommit,consumerDirty,measurementOnly:!!values['stock-cli'],platform:'linux',arch:'x64',libc:'glibc',packages,profiles,measurementScope:'Harness archives only; external dependencies are measured by clean consumer verification'};
+const manifest={schemaVersion:1,releaseId:versions.get('@deepseek-ai/dsh'),sourceCommit,sourceDirty:!!dirty,sourceDiffSha256,upstreamCommit:framework.upstreamCommit,consumerCommit,consumerDirty,measurementOnly:!!values['stock-cli'],platform:'linux',arch:'x64',libc:'glibc',packages,profiles,measurementScope:'Harness archives only; external dependencies are measured by clean consumer verification'};
 if(samProduct){
   const commit=(await capture('git',['rev-parse','HEAD'],{cwd:samProduct,encoding:'utf8'})).trim();
   const dirty=Boolean((await capture('git',['status','--porcelain'],{cwd:samProduct,encoding:'utf8'})).trim());

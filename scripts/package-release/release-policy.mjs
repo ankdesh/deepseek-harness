@@ -14,12 +14,12 @@ export function requiredChecks(policy) {
   assert(['check', 'unaffected', 'defer'].includes(other), 'Invalid check choice for the other application.')
   if (scope === 'joint') {
     assert(other === 'check', 'A joint release requires both applications.')
-    return { spec2gds: 'full', 'sam-flows': 'full' }
+    return { spec2gds: 'assistant', 'sam-flows': 'full' }
   }
   assert(/^\d+\.\d+\.\d+-ankdesh\.\d+$/.test(pilot), 'A completed joint pilot is required.')
   if (other !== 'check') assert(typeof reason === 'string' && reason.trim(), 'Record the reason for the other application.')
   return {
-    spec2gds: scope === 'spec2gds' ? 'full' : other === 'unaffected' ? 'unaffected' : 'short',
+    spec2gds: scope === 'spec2gds' ? 'assistant' : other === 'unaffected' ? 'unaffected' : 'assistant',
     'sam-flows': scope === 'sam-flows' ? 'full' : other === 'unaffected' ? 'unaffected' : 'short',
   }
 }

@@ -1,0 +1,15 @@
+{
+  "sourcePath": ".",
+  "spec2gdsPath": "../spec2gds-rel03-shared-web",
+  "samFlowsPath": "../sam-flows-rel03-release",
+  "suffix": "ankdesh.1",
+  "scope": "joint",
+  "otherCheck": "check",
+  "nodePath": "node",
+  "pnpmPath": "pnpm",
+  "npmPath": "npm",
+  "pythonPath": "python3",
+  "uvPath": "uv",
+  "gitPath": "git",
+  "verilatorPath": "verilator"
+}

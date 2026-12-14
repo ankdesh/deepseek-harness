@@ -22,6 +22,9 @@ The framework package recipe may record one full upstream commit SHA in its `ups
 
 ## Package releases
 
-- Release dsh when an application needs a package change. Group related commits. Build one shared candidate from a clean fork commit. Verify and publish the same archives as public release assets. Use a fresh version when the contents change.
-- Require both applications to pass the first release. Later releases require full checks for the requesting application. Run a short check in the other application if a shared feature changes or the impact is unclear. Block publication for a shared or unexplained failure. Record why a confirmed application-specific failure defers its upgrade.
-- Approve each application separately. Verify a clean install before shipping. Pin the release, manifest checksum, and lockfiles. Keep the previous working version and check saved data before rollback. Follow the [release runbook](release.md).
+- Release DSH when an application needs a package change. Group related commits. Build one shared candidate from an exact local fork commit. Use a fresh version when the contents change.
+- For Spec2GDS, require clean profile installs and the Assistant unit, browser, and editor-launch suites. Run the evaluation catalogue check for diagnostic evidence; it does not block approval. Keep the sam-flows full suite as its release gate.
+- After candidate provenance passes, run Spec2GDS and sam-flows checks in parallel. An application failure does not stop the other application. A shared candidate failure blocks both. Record each result and blocker in the local status page.
+- Reuse a passed step only when its saved input fingerprint and output marker match. Use `release:quick` to test dirty DSH changes in isolated snapshots without publishing or changing downstream pins.
+- Call a run final release verification when it checks the exact candidate for release. Block approval for a shared or unexplained failure. Record why a confirmed application-specific failure defers its upgrade.
+- Approve each application separately. Verify a clean install before shipping. Pin the release, manifest checksum, and lockfiles. Keep the previous working version and check saved data before rollback. Follow the [release runbook](release.md) and [local release flow](../../docs/package-release-flow.md).

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="30">
+  <title>Local DSH release verification</title>
+  <style>
+    :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
+    body { margin: 0 auto; max-width: 1120px; padding: 2rem 1.25rem 4rem; }
+    h1 { margin: 0 0 .25rem; font-size: clamp(1.7rem, 4vw, 2.5rem); }
+    h2 { margin: 0 0 .7rem; font-size: 1.1rem; }
+    h3 { margin: 0; font-size: 1rem; }
+    .muted { opacity: .72; }
+    .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .8rem; margin: 1.5rem 0; }
+    .panel, .step { border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); border-radius: .7rem; padding: 1rem; }
+    .panel strong, .step strong { display: block; margin-bottom: .2rem; }
+    .steps { display: grid; gap: 1rem; }
+    .lane { border: 1px solid color-mix(in srgb, CanvasText 14%, transparent); border-radius: .8rem; padding: 1rem; }
+    .lane-steps { display: grid; gap: .7rem; }
+    .step { display: grid; grid-template-columns: minmax(150px, .7fr) minmax(0, 2fr); gap: .25rem 1rem; }
+    .step-head { display: flex; align-items: center; gap: .65rem; }
+    .badge { border: 1px solid currentColor; border-radius: 999px; font-size: .75rem; font-weight: 700; padding: .1rem .55rem; text-transform: uppercase; }
+    .passed .badge { color: #16803c; }
+    .running .badge { color: #1769aa; }
+    .deferred .badge { color: #9a6411; }
+    .failed .badge, .interrupted .badge, .blocked .badge { color: #bf3030; }
+    .skipped .badge { opacity: .65; }
+    .details { grid-column: 2; margin: 0; overflow-wrap: anywhere; }
+    .details + .details { margin-top: .2rem; }
+    code { overflow-wrap: anywhere; }
+    @media (max-width: 620px) { .step { grid-template-columns: 1fr; } .details { grid-column: 1; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Final local release verification</h1>
+    <p class="muted">Refresh this page to see the latest saved status for the selected candidate.</p>
+  </header>
+  <section class="summary" aria-label="Release summary">
+    <div class="panel"><strong>Release</strong><code>{{releaseId}}</code></div>
+    <div class="panel"><strong>Current stage</strong>{{currentStage}}</div>
+    <div class="panel"><strong>Current blocker</strong>{{currentBlocker}}</div>
+    <div class="panel"><strong>Last update</strong><time>{{updatedAt}}</time></div>
+    <div class="panel"><strong>Run folder</strong><code>{{outputPath}}</code></div>
+  </section>
+  <section aria-label="Release steps">
+    <h2>Release flow</h2>
+    <div class="steps">{{steps}}</div>
+  </section>
+  <p class="muted">This page shows status and artifact locations. It does not contain execution output.</p>
+</body>
+</html>
