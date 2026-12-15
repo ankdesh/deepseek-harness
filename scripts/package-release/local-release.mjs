@@ -714,7 +714,8 @@ async function main() {
   const samReview = join(outputPath, 'review/sam-flows')
   const candidate = join(outputPath, 'release')
   const development = join(outputPath, 'development')
-  const verification = join(outputPath, 'verification')
+  const evidenceRoot = join(outputPath, 'verification')
+  const verification = join(evidenceRoot, 'spec2gds')
 
   await stage('snapshots', join(outputPath, 'checkouts'), async () => {
     rmSync(join(outputPath, 'checkouts'), { recursive: true, force: true })
@@ -884,7 +885,7 @@ async function main() {
   const runSamLane = async () => {
     if (!needsSamAcceptance) {
       setStep(state, 'sam-tools', 'skipped', 'sam-flows is outside this release scope.', '', join(outputPath, 'sam-python'))
-      setStep(state, 'sam-acceptance', 'skipped', 'sam-flows is outside this release scope.', '', join(verification, 'sam-flows/approval.json'))
+      setStep(state, 'sam-acceptance', 'skipped', 'sam-flows is outside this release scope.', '', join(evidenceRoot, 'sam-flows/approval.json'))
       return undefined
     }
     try {
@@ -905,8 +906,8 @@ async function main() {
         options.workflowPython = join(pythonDirectory, 'bin/python')
         return 'The sam-flows Python environment is ready.'
       }, { lane: 'sam-flows' })
-      await stage('sam-acceptance', join(verification, 'sam-flows/approval.json'), async () => {
-        const output = join(verification, 'sam-flows')
+      await stage('sam-acceptance', join(evidenceRoot, 'sam-flows/approval.json'), async () => {
+        const output = join(evidenceRoot, 'sam-flows')
         retainOldAttempt(output)
         const approvalPath = join(output, 'approval.json')
         const args = [
@@ -957,7 +958,7 @@ async function main() {
   }
   if (samFailure && options.policy.scope === 'spec2gds' && options.policy.other === 'defer'
     && options.checks['sam-flows'] === 'short') {
-    const approvalPath = join(verification, 'sam-flows/approval.json')
+    const approvalPath = join(evidenceRoot, 'sam-flows/approval.json')
     const approval = existsSync(approvalPath) ? JSON.parse(readFileSync(approvalPath, 'utf8')) : undefined
     if (approval?.status === 'failed' && approval.failedStage === 'scripted' && approval.exitCode === 1) {
       setStep(state, 'sam-acceptance', 'deferred',
@@ -982,18 +983,18 @@ async function main() {
     throw new Error(`Downstream release checks failed. ${reason}`)
   }
 
-  await stage('bundle', join(outputPath, 'package-archives.tgz'), async () => {
+  await stage('bundle', join(candidate, 'package-archives.tgz'), async () => {
     writeFileSync(join(verification, 'release-policy.json'), JSON.stringify(options.policy, null, 2) + '\n')
     await runCommand('Prepare local archive promotion', options.node, [
       join(sourceSnapshot, 'scripts/package-release/publish.mjs'),
-      '--from', candidate, '--verification', verification, '--archive-only',
+      '--from', candidate, '--verification', verification, '--sam-verification', evidenceRoot, '--archive-only',
     ], { cwd: sourceSnapshot, env: makeEnv() })
     await runCommand('Create package archive bundle', options.python, [
-      '-c', pythonArchiveScript(), join(candidate, 'packages'), join(outputPath, 'package-archives.tgz'), 'packages',
+      '-c', pythonArchiveScript(), join(candidate, 'packages'), join(candidate, 'package-archives.tgz'), 'packages',
     ], { cwd: outputPath, env: makeEnv() })
     await runCommand('Create verification bundle', options.python, [
       '-c', pythonArchiveScript(), join(candidate, 'consumer-verification'),
-      join(outputPath, 'consumer-verification.tgz'), 'consumer-verification',
+      join(candidate, 'consumer-verification.tgz'), 'consumer-verification',
     ], { cwd: outputPath, env: makeEnv() })
     const hash = (await runCommand('Hash local release bundle', options.python,
       [join(sourceSnapshot, 'scripts/package-release/verify-draft-release.py'), '--hash', candidate], {
@@ -1031,6 +1032,7 @@ async function main() {
       retainOldAttempt(samReview)
       await cloneAt(options.samPath, options.samCommit, samReview)
       const applyOutput = join(outputPath, 'sam-adoption-verification')
+      retainOldAttempt(applyOutput)
       await runCommand('Apply candidate in sam-flows review snapshot', options.node, [
         join(sourceSnapshot, 'scripts/package-release/sam-flows.mjs'),
         '--from', candidate, '--product', samReview, '--out', applyOutput,

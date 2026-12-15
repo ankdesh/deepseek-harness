@@ -5,7 +5,7 @@ import {dirname,join,resolve} from 'node:path';
 import {spawn} from 'node:child_process';
 import {parseArgs} from 'node:util';
 import {requiredChecks,validateSamApproval} from './release-policy.mjs';
-const {values}=parseArgs({options:{from:{type:'string'},verification:{type:'string'},'approve-existing':{type:'boolean'},'archive-only':{type:'boolean'},'receipt-out':{type:'string'},'dry-run':{type:'boolean',default:false}}});
+const {values}=parseArgs({options:{from:{type:'string'},verification:{type:'string'},'sam-verification':{type:'string'},'approve-existing':{type:'boolean'},'archive-only':{type:'boolean'},'receipt-out':{type:'string'},'dry-run':{type:'boolean',default:false}}});
 if(!values.from||!values.verification)throw new Error('Usage: publish.mjs --from RELEASE_DIRECTORY --verification VERIFIED_DIRECTORY [--dry-run] [--archive-only]');
 const directory=resolve(values.from),manifest=JSON.parse(readFileSync(join(directory,'release-manifest.json'),'utf8'));
 const hash=(bytes,algo='sha256')=>createHash(algo).update(bytes).digest(algo==='sha512'?'base64':'hex');
@@ -13,6 +13,7 @@ if(manifest.measurementOnly)throw new Error('A measurement-only baseline cannot 
 if(manifest.sourceDirty)throw new Error('A local dirty candidate cannot be published.');
 if(manifest.consumerDirty||!manifest.consumerCommit)throw new Error('Publication requires a recorded clean consumer commit.');
 const verificationDirectory=resolve(values.verification);
+const samVerificationDirectory=resolve(values['sam-verification']??verificationDirectory);
 const manifestChecksum=hash(readFileSync(join(directory,'release-manifest.json')));
 const shared=Boolean(manifest.samFlows);
 const archiveOnly=Boolean(values['archive-only']);
@@ -33,7 +34,7 @@ if(shared){
  const checks=requiredChecks(policy);
  specMode=checks.spec2gds;
  const samIdentity=policy.existing&&policy.scope==='sam-flows'?{...manifest,samFlows:{...manifest.samFlows,commit:policy.consumerCommit}}:manifest;
- approvals['sam-flows']=checks['sam-flows']==='unaffected'?{status:'unaffected',reason:policy.reason}:validateSamApproval(verificationDirectory,samIdentity,manifestChecksum,checks['sam-flows'],policy);
+ approvals['sam-flows']=checks['sam-flows']==='unaffected'?{status:'unaffected',reason:policy.reason}:validateSamApproval(samVerificationDirectory,samIdentity,manifestChecksum,checks['sam-flows'],policy);
 }
 let evidenceBytes,evidence;
 let assistantRecord;
@@ -145,12 +146,12 @@ const consumerDirectory=join(receiptDirectory,'consumer-verification');mkdirSync
 if(evidenceBytes)writeFileSync(join(consumerDirectory,'verification.json'),evidenceBytes);
 if(shared&&approvals['sam-flows'].status!=='unaffected'){
  const target=join(consumerDirectory,'sam-flows');mkdirSync(target,{recursive:true});
- cpSync(join(verificationDirectory,'sam-flows','approval.json'),join(target,'approval.json'));
+ cpSync(join(samVerificationDirectory,'sam-flows','approval.json'),join(target,'approval.json'));
  if(approvals['sam-flows'].status==='approved'){
   for(const file of Object.keys(approvals['sam-flows'].verifiedFiles)){
    const destination=join(target,'verified',file);
    mkdirSync(dirname(destination),{recursive:true});
-   cpSync(join(verificationDirectory,'sam-flows','verified',file),destination);
+   cpSync(join(samVerificationDirectory,'sam-flows','verified',file),destination);
   }
  }
 }

@@ -64,7 +64,9 @@ if (!published) {
   }
   write('harness.lock.json', pin)
 } else {
-  const evidence = readFileSync(join(releaseDirectory, 'sam-flows/approval.json'))
+  const bundledEvidence = join(releaseDirectory, 'consumer-verification/sam-flows')
+  const evidenceRoot = existsSync(bundledEvidence) ? bundledEvidence : join(releaseDirectory, 'sam-flows')
+  const evidence = readFileSync(join(evidenceRoot, 'approval.json'))
   assert.equal(promotion.releaseId, release.releaseId)
   assert.equal(promotion.releaseManifestSha256, checksum)
   assert.equal(promotion.approvals?.['sam-flows']?.status, 'approved')
@@ -73,7 +75,7 @@ if (!published) {
   assert.equal(receipt.releaseManifestSha256, checksum)
   assert.equal(receipt.commit, commit)
   assert.equal(receipt.mode, 'full')
-  const verified = join(releaseDirectory, 'sam-flows/verified')
+  const verified = join(evidenceRoot, 'verified')
   assert.deepEqual(Object.keys(receipt.verifiedFiles ?? {}).sort(), [
     'harness.lock.json', 'package-lock.json', 'package.json',
     ...new Set(Object.values(recipe.profiles).flatMap(profile => profile.localBundles.map(path => join(path, 'package.json')))),
