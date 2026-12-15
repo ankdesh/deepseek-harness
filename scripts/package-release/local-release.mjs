@@ -692,7 +692,7 @@ async function main() {
     const toolVersions = {}
     const neededTools = requiredToolPaths(options)
     if (options.checks.spec2gds !== 'full') {
-      delete neededTools.uv
+      if (options.checks.spec2gds === 'unaffected') delete neededTools.uv
       delete neededTools.verilator
     }
     for (const [name, path] of Object.entries(neededTools)) {
@@ -827,6 +827,13 @@ async function main() {
         await runCommand('Remove untracked Spec2GDS test outputs', options.git,
           ['clean', '-fd'], { cwd: specTest, env: makeEnv() })
         verifyCloneCommit(specTest, options.specCommit, 'Spec2GDS')
+        const testEnvironment = makeEnv({ npm_config_cache: join(outputPath, 'npm-cache/spec2gds') })
+        await runCommand('Install locked Spec Editor service dependencies', options.uv,
+          ['sync', '--locked', '--all-packages', '--python', options.python], { cwd: specTest, env: testEnvironment })
+        await runCommand('Install locked Circuit Designer dependencies', options.npm,
+          ['ci', '--no-audit', '--no-fund'], { cwd: join(specTest, 'circuit-designer'), env: testEnvironment })
+        await runCommand('Build Circuit Designer test UI', options.npm,
+          ['run', 'build'], { cwd: join(specTest, 'circuit-designer'), env: testEnvironment })
         const args = [
           join(sourceSnapshot, 'scripts/package-release/acceptance.mjs'),
           '--from', candidate, '--consumer', specTest, '--development', development,
@@ -835,7 +842,7 @@ async function main() {
         let commandError
         try {
           await runCommand('Run Assistant-focused Spec2GDS acceptance', options.node, args, {
-            cwd: sourceSnapshot, env: makeEnv({ npm_config_cache: join(outputPath, 'npm-cache/spec2gds') }),
+            cwd: sourceSnapshot, env: testEnvironment,
           })
         } catch (error) { commandError = error }
         const summaryPath = join(verification, 'application-assistant/summary.json')
