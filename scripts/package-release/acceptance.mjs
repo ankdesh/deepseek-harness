@@ -82,6 +82,7 @@ const suites=assistantSuites.map(id=>{
   &&createHash('sha256').update(readFileSync(logPath)).digest('hex')===old.outputSha256;
  return old?.status==='passed'&&sameLog?{...old,reused:true}:{id,status:requestedSuites.includes(id)?'pending':'skipped',exitCode:null};
 });
+let testFailures=0,setupFailures=0;
 const writeSummary=()=>{
  const selected=suites.filter(suite=>requestedSuites.includes(suite.id));
  const failed=selected.some(suite=>suite.status==='failed');
@@ -97,7 +98,6 @@ const writeSummary=()=>{
  return summary;
 };
 writeSummary();
-let testFailures=0,setupFailures=0;
 for(const suite of suites){
  if(!requestedSuites.includes(suite.id)||suite.status==='passed')continue;
  suite.status='running';suite.error=undefined;writeSummary();

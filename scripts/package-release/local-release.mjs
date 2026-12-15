@@ -739,7 +739,7 @@ async function main() {
     return 'DSH dependencies are installed in the local snapshot.'
   })
 
-  await stage('dsh-build', join(sourceSnapshot, 'lib'), async () => {
+  await stage('dsh-build', join(sourceSnapshot, 'apps/cli/lib/bin.js'), async () => {
     await runCommand('Build official DSH packages', options.pnpm, ['run', 'build:official', '--serial'], {
       cwd: sourceSnapshot, env: makeEnv(),
     })
@@ -821,28 +821,6 @@ async function main() {
         ], { cwd: sourceSnapshot, env: makeEnv() })
         return 'Clean Spec2GDS profile installs passed.'
       }, { lane: 'spec2gds' })
-      await stage('spec-catalogue', join(verification, 'evaluation-catalogue'), async () => {
-        const target = join(verification, 'evaluation-catalogue')
-        mkdirSync(target, { recursive: true })
-        const evidencePath = join(verification, 'verification.json')
-        const evidence = JSON.parse(readFileSync(evidencePath, 'utf8'))
-        let code = 0
-        try {
-          await runCommand('Check Assistant evaluation catalogue', options.npm,
-            ['--prefix', join(specTest, 'ai-assistant'), 'run', 'eval', '--', '--output', target], {
-              cwd: specTest, env: makeEnv(),
-            })
-        } catch (error) {
-          code = 1
-          state.steps[stepIndex.get('spec-catalogue')].detail = safeText(error.message)
-        }
-        evidence.records = evidence.records.filter(record => record.name !== 'evaluation-catalogue')
-        evidence.records.push({ name: 'evaluation-catalogue', code, required: false,
-          consumerCommit: options.specCommit, sourceDirty: false })
-        writeFileSync(evidencePath, JSON.stringify(evidence, null, 2) + '\n')
-        if (code) throw new Error('The Assistant evaluation catalogue check failed; release gating continues.')
-        return 'Catalogue metadata and fixtures passed; this check is diagnostic only.'
-      }, { lane: 'spec2gds', required: false })
       await stage('spec-acceptance', join(verification, 'application-assistant/summary.json'), async () => {
         await runCommand('Restore clean Spec2GDS test snapshot', options.git,
           ['reset', '--hard', options.specCommit], { cwd: specTest, env: makeEnv() })
@@ -876,6 +854,28 @@ async function main() {
         if (summary.status !== 'passed' || summary.incomplete) throw new Error('Assistant acceptance is incomplete.')
         return 'Assistant units, browser checks, and Assistant launch checks passed.'
       }, { lane: 'spec2gds' })
+      await stage('spec-catalogue', join(verification, 'evaluation-catalogue'), async () => {
+        const target = join(verification, 'evaluation-catalogue')
+        mkdirSync(target, { recursive: true })
+        const evidencePath = join(verification, 'verification.json')
+        const evidence = JSON.parse(readFileSync(evidencePath, 'utf8'))
+        let code = 0
+        try {
+          await runCommand('Check Assistant evaluation catalogue', options.npm,
+            ['--prefix', join(specTest, 'ai-assistant'), 'run', 'eval', '--', '--output', target], {
+              cwd: specTest, env: makeEnv(),
+            })
+        } catch (error) {
+          code = 1
+          state.steps[stepIndex.get('spec-catalogue')].detail = safeText(error.message)
+        }
+        evidence.records = evidence.records.filter(record => record.name !== 'evaluation-catalogue')
+        evidence.records.push({ name: 'evaluation-catalogue', code, required: false,
+          consumerCommit: options.specCommit, sourceDirty: false })
+        writeFileSync(evidencePath, JSON.stringify(evidence, null, 2) + '\n')
+        if (code) throw new Error('The Assistant evaluation catalogue check failed; release gating continues.')
+        return 'Catalogue metadata and fixtures passed; this check is diagnostic only.'
+      }, { lane: 'spec2gds', required: false })
       return undefined
     } catch (error) {
       return error
