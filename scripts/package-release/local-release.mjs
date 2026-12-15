@@ -827,7 +827,10 @@ async function main() {
         await runCommand('Remove untracked Spec2GDS test outputs', options.git,
           ['clean', '-fd'], { cwd: specTest, env: makeEnv() })
         verifyCloneCommit(specTest, options.specCommit, 'Spec2GDS')
-        const testEnvironment = makeEnv({ npm_config_cache: join(outputPath, 'npm-cache/spec2gds') })
+        const testEnvironment = makeEnv({
+          npm_config_cache: join(outputPath, 'npm-cache/spec2gds'),
+          AI_ASSISTANT_UI_TEST_DEPS: join(specTest, 'circuit-designer'),
+        })
         await runCommand('Install locked Spec Editor service dependencies', options.uv,
           ['sync', '--locked', '--all-packages', '--python', options.python], { cwd: specTest, env: testEnvironment })
         await runCommand('Install locked Circuit Designer dependencies', options.npm,
